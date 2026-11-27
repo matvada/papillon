@@ -145,7 +145,7 @@ fn load_logos(browsers: Vec<(&'static str, Option<PathBuf>, Vec<(PathBuf, String
     for (name, app, sites) in browsers {
         if let Some(app) = app {
             let file = browsers::app_icon_file(&app);
-            if let Some(img) = uninstall::load_icon(&app, file.as_deref()).or_else(|| uninstall::system_icon(&app)) {
+            if let Some(img) = uninstall::best_icon(&app, file.as_deref()) {
                 out.push(Logo::Browser(name, img));
             }
         }

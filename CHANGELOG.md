@@ -1,5 +1,9 @@
 # Changelog
 
+## v1.0.2
+
+- **Icone delle app e dei browser:** ora arrivano direttamente da macOS, come nel Finder, anche per le app con il formato di icona più recente. Compaiono a gruppi man mano che sono pronte, invece che tutte alla fine, e sono più nitide sugli schermi Retina. Prima bastava un'app lenta per lasciare tutte le icone come riquadri con l'iniziale.
+
 ## v1.0.1
 
 - **Icona nel Dock:** ora è quella di Papillon. Prima la libreria grafica dell'app la sostituiva, all'avvio, con la sua icona di serie (un quadrato bianco).

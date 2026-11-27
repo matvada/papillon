@@ -1,6 +1,6 @@
 [package]
 name = "papillon-monitor"
-version = "1.0.1"
+version = "1.0.2"
 edition = "2024"
 description = "Il papillon di Papillon nella barra dei menu e il suo cruscotto"
 license = "MIT"

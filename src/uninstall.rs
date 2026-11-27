@@ -10,7 +10,8 @@ use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-const ICON_PX: usize = 64;
+/// Icons are kept at 128 px: sharp on Retina up to 64 points.
+const ICON_PX: usize = 128;
 
 #[derive(Clone, Copy, PartialEq)]
 enum Arch {
@@ -72,6 +73,9 @@ pub struct Uninstaller {
     last_opened: HashMap<PathBuf, String>,
     scan: Option<Job<Vec<AppInfo>>>,
     icon_job: Option<Job<Vec<(PathBuf, ColorImage)>>>,
+    /// Apps still waiting for their icon, loaded a few at a time so icons
+    /// appear as they come instead of all at the end.
+    icon_queue: Vec<(PathBuf, PathBuf, Option<String>)>,
     opened_job: Option<Job<(PathBuf, String)>>,
     remove: Option<Job<(usize, u64, Option<String>)>>,
     done: Option<(usize, u64, Option<String>)>,
@@ -454,19 +458,116 @@ pub fn load_icon(app: &Path, icon_file: Option<&str>) -> Option<ColorImage> {
     None
 }
 
-/// Newer apps keep their icon in an asset catalog instead of an .icns file.
-/// For those, ask macOS (Quick Look) to render the icon Finder shows.
-pub fn system_icon(app: &Path) -> Option<ColorImage> {
+/// Best icon for an app: what Finder shows (straight from macOS, so also
+/// icons kept in an asset catalog or in the newer layered format), else its .icns file, else Quick
+/// Look. Never panics: a broken icon file just means the letter tile stays.
+pub fn best_icon(app: &Path, icon_file: Option<&str>) -> Option<ColorImage> {
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        workspace_icon(app)
+            .or_else(|| load_icon(app, icon_file))
+            .or_else(|| quicklook_icon(app))
+    }))
+    .ok()
+    .flatten()
+}
+
+#[cfg(target_os = "macos")]
+fn workspace_icon(app: &Path) -> Option<ColorImage> {
+    // AppKit images aren't meant to be drawn from several threads at once,
+    // and each draw takes a millisecond or two: one at a time is plenty.
+    static ONE_AT_A_TIME: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    let _guard = ONE_AT_A_TIME.lock().unwrap_or_else(|e| e.into_inner());
+    // A background thread has no autorelease pool of its own.
+    objc2::rc::autoreleasepool(|_| draw_workspace_icon(app))
+}
+
+#[cfg(target_os = "macos")]
+fn draw_workspace_icon(app: &Path) -> Option<ColorImage> {
+    use objc2::AnyThread;
+    use objc2_app_kit::{
+        NSBitmapImageRep, NSCompositingOperation, NSDeviceRGBColorSpace, NSGraphicsContext, NSImageInterpolation, NSWorkspace,
+    };
+    use objc2_foundation::{NSPoint, NSRect, NSSize, NSString};
+
+    let side = ICON_PX as isize;
+    let image = NSWorkspace::sharedWorkspace().iconForFile(&NSString::from_str(&app.to_string_lossy()));
+    // A plain RGBA bitmap to draw into, on this thread's own graphics context.
+    let rep = unsafe {
+        NSBitmapImageRep::initWithBitmapDataPlanes_pixelsWide_pixelsHigh_bitsPerSample_samplesPerPixel_hasAlpha_isPlanar_colorSpaceName_bytesPerRow_bitsPerPixel(
+            NSBitmapImageRep::alloc(),
+            std::ptr::null_mut(),
+            side,
+            side,
+            8,
+            4,
+            true,
+            false,
+            NSDeviceRGBColorSpace,
+            side * 4,
+            32,
+        )
+    }?;
+    let ctx = NSGraphicsContext::graphicsContextWithBitmapImageRep(&rep)?;
+    NSGraphicsContext::saveGraphicsState_class();
+    NSGraphicsContext::setCurrentContext(Some(&ctx));
+    ctx.setImageInterpolation(NSImageInterpolation::High);
+    let rect = NSRect::new(NSPoint::new(0.0, 0.0), NSSize::new(side as f64, side as f64));
+    image.drawInRect_fromRect_operation_fraction(
+        rect,
+        NSRect::new(NSPoint::new(0.0, 0.0), NSSize::new(0.0, 0.0)),
+        NSCompositingOperation::Copy,
+        1.0,
+    );
+    ctx.flushGraphics();
+    NSGraphicsContext::restoreGraphicsState_class();
+
+    let data = rep.bitmapData();
+    let row = rep.bytesPerRow() as usize;
+    if data.is_null() || row < ICON_PX * 4 {
+        return None;
+    }
+    let mut px = Vec::with_capacity(ICON_PX * ICON_PX * 4);
+    for y in 0..ICON_PX {
+        let line = unsafe { std::slice::from_raw_parts(data.add(y * row), ICON_PX * 4) };
+        px.extend_from_slice(line);
+    }
+    // An empty (fully transparent) result means macOS had nothing to give.
+    if px.chunks(4).all(|c| c[3] == 0) {
+        return None;
+    }
+    Some(ColorImage::from_rgba_premultiplied([ICON_PX, ICON_PX], &px))
+}
+
+#[cfg(not(target_os = "macos"))]
+fn workspace_icon(_app: &Path) -> Option<ColorImage> {
+    None
+}
+
+/// Last resort: ask Quick Look to render the icon, giving up after a few
+/// seconds so one stubborn app can't hold up the others.
+fn quicklook_icon(app: &Path) -> Option<ColorImage> {
     let dir = std::env::temp_dir().join(format!("papillon-icons-{}", std::process::id()));
     std::fs::create_dir_all(&dir).ok()?;
-    Command::new("/usr/bin/qlmanage")
+    let mut child = Command::new("/usr/bin/qlmanage")
         .args(["-t", "-s", "128", "-o"])
         .arg(&dir)
         .arg(app)
         .stdout(std::process::Stdio::null())
         .stderr(std::process::Stdio::null())
-        .status()
+        .spawn()
         .ok()?;
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(4);
+    loop {
+        match child.try_wait() {
+            Ok(Some(_)) => break,
+            Ok(None) if std::time::Instant::now() < deadline => std::thread::sleep(std::time::Duration::from_millis(50)),
+            _ => {
+                let _ = child.kill();
+                let _ = child.wait();
+                return None;
+            }
+        }
+    }
     let file = dir.join(format!("{}.png", app.file_name()?.to_string_lossy()));
     let img = decode_png(&file);
     let _ = std::fs::remove_file(&file);
@@ -677,20 +778,21 @@ impl Uninstaller {
                 .filter(|a| !self.icons.contains_key(&a.path))
                 .map(|a| (a.path.clone(), a.icon_app.clone(), a.icon_file.clone()))
                 .collect();
-            if !need.is_empty() {
-                self.icon_job = Some(Job::spawn(&ctx, move |_, _| {
-                    need.into_par_iter()
-                        .filter_map(|(p, app, f)| {
-                            load_icon(&app, f.as_deref())
-                                .or_else(|| system_icon(&app))
-                                .map(|img| (p, img))
-                        })
-                        .collect()
-                }));
-            }
+            self.icon_queue = need;
+            self.icon_queue.reverse(); // pop() then goes in list order
             if self.focus.as_ref().is_none_or(|f| !self.apps.iter().any(|a| &a.path == f)) {
                 self.focus = None;
             }
+        }
+        if self.icon_job.is_none() && !self.icon_queue.is_empty() {
+            let at = self.icon_queue.len().saturating_sub(16);
+            let batch: Vec<_> = self.icon_queue.split_off(at);
+            self.icon_job = Some(Job::spawn(&ctx, move |_, _| {
+                batch
+                    .into_par_iter()
+                    .filter_map(|(p, app, f)| best_icon(&app, f.as_deref()).map(|img| (p, img)))
+                    .collect()
+            }));
         }
         if let Some(icons) = job::poll(&mut self.icon_job, &ctx) {
             for (path, img) in icons {
@@ -700,6 +802,9 @@ impl Uninstaller {
                     TextureOptions::LINEAR.with_mipmap_mode(Some(egui::TextureFilter::Linear)),
                 );
                 self.icons.insert(path, tex);
+            }
+            if !self.icon_queue.is_empty() {
+                ctx.request_repaint(); // start the next batch
             }
         }
         if let Some((path, s)) = job::poll(&mut self.opened_job, &ctx) {
