@@ -1,4 +1,4 @@
-# Push a tag like v1.0.0 and GitHub builds a universal Alfred.app and
+# Push a tag like v1.0.0 and GitHub builds a universal Papillon.app and
 # attaches it to a new Release. Run it by hand (Actions › Release › Run
 # workflow) to get the zip as a downloadable artifact without a release.
 name: Release
@@ -64,8 +64,8 @@ jobs:
       - name: Keep the zip as a download
         uses: actions/upload-artifact@v4
         with:
-          name: Alfred
-          path: dist/Alfred-*.zip
+          name: Papillon
+          path: dist/Papillon-*.zip
 
       - name: Write release notes
         if: steps.ver.outputs.publish == 'true'
@@ -73,13 +73,13 @@ jobs:
           TAG: ${{ steps.ver.outputs.tag }}
         run: |
           {
-            echo "**Scarica \`Alfred-${TAG#v}.zip\`, decomprimilo e sposta Alfred in Applicazioni.**"
+            echo "**Scarica \`Papillon-${TAG#v}.zip\`, decomprimilo e sposta Papillon in Applicazioni.**"
             echo
             echo "L'app non è notarizzata da Apple, quindi macOS blocca il primo avvio."
             echo "Aprila una volta, poi vai in **Impostazioni di Sistema → Privacy e sicurezza** e clicca **Apri comunque**."
-            echo "Oppure esegui una volta nel Terminale: \`xattr -dr com.apple.quarantine /Applications/Alfred.app\`"
+            echo "Oppure esegui una volta nel Terminale: \`xattr -dr com.apple.quarantine /Applications/Papillon.app\`"
             echo
-            echo "Poi attiva Alfred in **Impostazioni di Sistema → Privacy e sicurezza → Accesso completo al disco**."
+            echo "Poi attiva Papillon in **Impostazioni di Sistema → Privacy e sicurezza → Accesso completo al disco**."
             echo "Funziona su Mac Apple Silicon e Intel (macOS 11 o successivo)."
             echo
             # This version's section of CHANGELOG.md (without its heading).
@@ -92,8 +92,8 @@ jobs:
         uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
         with:
           tag_name: ${{ steps.ver.outputs.tag }}
-          name: Alfred ${{ steps.ver.outputs.tag }}
+          name: Papillon ${{ steps.ver.outputs.tag }}
           target_commitish: ${{ github.sha }}
-          files: dist/Alfred-*.zip
+          files: dist/Papillon-*.zip
           body_path: notes.md
           generate_release_notes: true

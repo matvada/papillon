@@ -1,12 +1,12 @@
 //! "A new version is available": one question to GitHub at launch.
 //!
-//! Alfred asks GitHub for the newest published release and compares it
+//! Papillon asks GitHub for the newest published release and compares it
 //! with its own version. Nothing about the Mac or the user is sent; it is
 //! the same request a browser makes when you open the Releases page. It
-//! uses macOS's own curl, so Alfred needs no networking library.
+//! uses macOS's own curl, so Papillon needs no networking library.
 //!
 //! To turn it off, create this empty file:
-//! `~/Library/Application Support/Alfred/no-update-check`
+//! `~/Library/Application Support/Papillon/no-update-check`
 use crate::fsutil;
 
 const LATEST: &str = "https://api.github.com/repos/matvada/alfred/releases/latest";
@@ -58,12 +58,12 @@ pub fn parse(json: &str) -> Option<Release> {
 
 fn turned_off() -> bool {
     fsutil::home()
-        .join("Library/Application Support/Alfred/no-update-check")
+        .join("Library/Application Support/Papillon/no-update-check")
         .exists()
 }
 
 /// Asks GitHub once. Returns the release only if it's newer than this
-/// copy of Alfred. Any failure (offline, rate limit) is silent.
+/// copy of Papillon. Any failure (offline, rate limit) is silent.
 pub fn check() -> Option<Release> {
     if turned_off() {
         return None;
@@ -80,7 +80,7 @@ pub fn check() -> Option<Release> {
             "--header",
             "Accept: application/vnd.github+json",
             "--user-agent",
-            concat!("Alfred/", env!("CARGO_PKG_VERSION")),
+            concat!("Papillon/", env!("CARGO_PKG_VERSION")),
             LATEST,
         ])
         .output()
@@ -111,7 +111,7 @@ mod tests {
     fn reads_githubs_latest_release() {
         // Shaped like GitHub's real answer for this repository.
         let json = r#"{"tag_name":"v0.4.0","html_url":"https://github.com/matvada/alfred/releases/tag/v0.4.0",
-                       "draft":false,"prerelease":false,"assets":[{"name":"Alfred-0.4.0.zip"}]}"#;
+                       "draft":false,"prerelease":false,"assets":[{"name":"Papillon-0.4.0.zip"}]}"#;
         assert_eq!(
             parse(json),
             Some(Release {

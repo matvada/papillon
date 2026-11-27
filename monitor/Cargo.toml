@@ -1,8 +1,8 @@
 [package]
-name = "alfred-monitor"
+name = "papillon-monitor"
 version = "1.0.0"
 edition = "2024"
-description = "Il papillon di Alfred nella barra dei menu e il suo cruscotto"
+description = "Il papillon di Papillon nella barra dei menu e il suo cruscotto"
 license = "MIT"
 repository = "https://github.com/matvada/alfred"
 authors = ["Matteo Vada", "S. M. Nihal Ahmed (MacSweep)"]

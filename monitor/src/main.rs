@@ -1,4 +1,4 @@
-//! Alfred Monitor: the bow tie in the menu bar and its dashboard
+//! Papillon Monitor: the bow tie in the menu bar and its dashboard
 //! (disk, memory, CPU, battery, network, Trash), like CleanMyMac's menu.
 //!
 //! Built to cost almost nothing while it runs:
@@ -8,18 +8,18 @@
 //!   wake-up with its own, and no updates while the screen is off,
 //! - disk space, which changes slowly, is read once a minute.
 //!
-//! It is started by Alfred (as a login item) only if the user turns it on.
+//! It is started by Papillon (as a login item) only if the user turns it on.
 
 // On other systems only the shared logic is built (for tests).
 #![cfg_attr(not(target_os = "macos"), allow(dead_code))]
 
-#[allow(dead_code)] // render() is only used by Alfred itself
+#[allow(dead_code)] // render() is only used by Papillon itself
 mod shared;
 mod stats;
 
 #[cfg(not(target_os = "macos"))]
 fn main() {
-    eprintln!("Alfred Monitor funziona solo su macOS.");
+    eprintln!("Papillon Monitor funziona solo su macOS.");
 }
 
 #[cfg(target_os = "macos")]
@@ -80,8 +80,8 @@ mod mac {
         Config::parse(&std::fs::read_to_string(p).unwrap_or_default())
     }
 
-    /// Alfred.app, found from where this helper lives inside it:
-    /// Alfred.app/Contents/Library/LoginItems/Alfred Monitor.app/Contents/MacOS/…
+    /// Papillon.app, found from where this helper lives inside it:
+    /// Papillon.app/Contents/Library/LoginItems/Papillon Monitor.app/Contents/MacOS/…
     fn main_app() -> Option<PathBuf> {
         let exe = std::env::current_exe().ok()?;
         exe.ancestors()
@@ -95,9 +95,9 @@ mod mac {
         NSWorkspace::sharedWorkspace().openURL(&url);
     }
 
-    /// Opens Alfred on one section ("junk", "health"…): the name is left in
-    /// a small file that Alfred picks up as soon as it shows.
-    fn open_alfred(pane: Option<&str>) {
+    /// Opens Papillon on one section ("junk", "health"…): the name is left in
+    /// a small file that Papillon picks up as soon as it shows.
+    fn open_papillon(pane: Option<&str>) {
         if let Some(pane) = pane {
             let p = home().join(OPEN_PANE);
             if let Some(dir) = p.parent() {
@@ -420,7 +420,7 @@ mod mac {
             self.tick();
         }
 
-        /// New settings from Alfred: apply at once, no restart.
+        /// New settings from Papillon: apply at once, no restart.
         fn reload(self: &Rc<Self>) {
             let old = self.config.get();
             let new = config();
@@ -441,7 +441,7 @@ mod mac {
         // Receives the dashboard's clicks and the menu's open/close events.
         #[unsafe(super(NSObject))]
         #[thread_kind = MainThreadOnly]
-        #[name = "AlfredMonitorActions"]
+        #[name = "PapillonMonitorActions"]
         struct Actions;
 
         unsafe impl NSObjectProtocol for Actions {}
@@ -463,28 +463,28 @@ mod mac {
         }
 
         impl Actions {
-            #[unsafe(method(openAlfred:))]
-            fn open_alfred_action(&self, _sender: Option<&AnyObject>) {
+            #[unsafe(method(openPapillon:))]
+            fn open_papillon_action(&self, _sender: Option<&AnyObject>) {
                 with_monitor(|m| m.close_menu());
-                open_alfred(None);
+                open_papillon(None);
             }
 
             #[unsafe(method(smartScan:))]
             fn smart_scan(&self, _sender: Option<&AnyObject>) {
                 with_monitor(|m| m.close_menu());
-                open_alfred(Some("smart"));
+                open_papillon(Some("smart"));
             }
 
             #[unsafe(method(cleanDisk:))]
             fn clean_disk(&self, _sender: Option<&AnyObject>) {
                 with_monitor(|m| m.close_menu());
-                open_alfred(Some("junk"));
+                open_papillon(Some("junk"));
             }
 
             #[unsafe(method(macHealth:))]
             fn mac_health(&self, _sender: Option<&AnyObject>) {
                 with_monitor(|m| m.close_menu());
-                open_alfred(Some("health"));
+                open_papillon(Some("health"));
             }
 
             #[unsafe(method(activityMonitor:))]
@@ -507,7 +507,7 @@ mod mac {
                 });
             }
 
-            /// Removes the login item and quits. Alfred can turn it back on.
+            /// Removes the login item and quits. Papillon can turn it back on.
             #[unsafe(method(turnOff:))]
             fn turn_off(&self, _sender: Option<&AnyObject>) {
                 let plist = home().join(format!("Library/LaunchAgents/{LABEL}.plist"));
@@ -730,7 +730,7 @@ mod mac {
         let name_font = NSFont::systemFontOfSize_weight(16.0, unsafe { NSFontWeightBold });
         view.addSubview(&label(
             mtm,
-            "Alfred",
+            "Papillon",
             &name_font,
             &NSColor::labelColor(),
             rect(SIDE + 42.0, top + 37.0, 120.0, 20.0),
@@ -872,7 +872,7 @@ mod mac {
         footer.setAlignment(NSTextAlignment::Left);
         footer_view.addSubview(&footer);
         menu.addItem(&NSMenuItem::separatorItem(mtm));
-        action_item(mtm, &menu, "Apri Alfred", sel!(openAlfred:), &actions);
+        action_item(mtm, &menu, "Apri Papillon", sel!(openPapillon:), &actions);
         action_item(mtm, &menu, "Disattiva il cruscotto", sel!(turnOff:), &actions);
         item.setMenu(Some(&menu));
 
@@ -902,7 +902,7 @@ mod mac {
         m.tick();
         m.schedule();
 
-        // Settings changed in Alfred: apply instantly. Costs nothing until it fires.
+        // Settings changed in Papillon: apply instantly. Costs nothing until it fires.
         let reload = RcBlock::new(|_token: i32| with_monitor(|m| m.reload()));
         let name = CString::new(RELOAD).unwrap();
         let mut token = 0;

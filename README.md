@@ -1,14 +1,14 @@
 <div align="center">
 
-<img src="docs/icon.png" width="128" alt="Icona di Alfred">
+<img src="docs/icon.png" width="128" alt="Icona di Papillon">
 
-# Alfred
+# Papillon
 
 **Il maggiordomo che tiene in ordine il tuo Mac.** Gratis, open source, scritto in Rust, tutto in italiano.
 
 Elimina i file inutili, trova file grandi e dimenticati e duplicati, disinstalla le app con tutti i loro residui, pulisce i browser sito per sito, controlla batteria e SSD. E dalla barra dei menu un papillon apre il cruscotto del Mac, come quello di CleanMyMac, ma senza abbonamento.
 
-![Alfred](docs/alfred-home.png)
+![Papillon](docs/papillon-home.png)
 
 </div>
 
@@ -28,16 +28,16 @@ Elimina i file inutili, trova file grandi e dimenticati e duplicati, disinstalla
 
 ## Installazione
 
-1. Scarica `Alfred-x.y.z.zip` dalle [Release](https://github.com/matvada/alfred/releases/latest), decomprimilo e sposta **Alfred** in **Applicazioni**.
-2. L'app non è notarizzata da Apple, quindi al primo avvio macOS la blocca: aprila una volta, poi **Impostazioni di Sistema › Privacy e sicurezza › Apri comunque**. In alternativa, nel Terminale: `xattr -dr com.apple.quarantine /Applications/Alfred.app`
-3. Attiva Alfred in **Impostazioni di Sistema › Privacy e sicurezza › Accesso completo al disco**, poi riaprilo.
+1. Scarica `Papillon-x.y.z.zip` dalle [Release](https://github.com/matvada/alfred/releases/latest), decomprimilo e sposta **Papillon** in **Applicazioni**.
+2. L'app non è notarizzata da Apple, quindi al primo avvio macOS la blocca: aprila una volta, poi **Impostazioni di Sistema › Privacy e sicurezza › Apri comunque**. In alternativa, nel Terminale: `xattr -dr com.apple.quarantine /Applications/Papillon.app`
+3. Attiva Papillon in **Impostazioni di Sistema › Privacy e sicurezza › Accesso completo al disco**, poi riaprilo.
 
 ## Compilare da sé
 
 Serve Rust (`curl https://sh.rustup.rs -sSf | sh`) e gli strumenti da riga di comando di Xcode (`xcode-select --install`).
 
 ```sh
-./bundle.sh              # dist/Alfred.app per questo Mac
+./bundle.sh              # dist/Papillon.app per questo Mac
 UNIVERSAL=1 ZIP=1 ./bundle.sh   # Apple Silicon + Intel, con lo zip
 ```
 
@@ -45,8 +45,8 @@ Oppure da GitHub: **Actions › Release › Run workflow** compila l'app su un M
 
 ## Sicurezza
 
-Alfred non tocca password, cookie, cronologia, email o dati delle app, e i dati di un sito vengono rimossi solo se spunti quel sito. Quasi tutto va nel Cestino, da cui si può recuperare. L'unica richiesta di rete è il controllo, all'avvio, di una versione nuova su GitHub; per disattivarlo crea un file vuoto in `~/Library/Application Support/Alfred/no-update-check`.
+Papillon non tocca password, cookie, cronologia, email o dati delle app, e i dati di un sito vengono rimossi solo se spunti quel sito. Quasi tutto va nel Cestino, da cui si può recuperare. L'unica richiesta di rete è il controllo, all'avvio, di una versione nuova su GitHub; per disattivarlo crea un file vuoto in `~/Library/Application Support/Papillon/no-update-check`.
 
 ## Crediti
 
-Alfred è derivato da [MacSweep](https://github.com/nihal4/macsweep) di S. M. Nihal Ahmed, rilasciato con licenza MIT (vedi [LICENSE](LICENSE)). Icone dell'interfaccia: [Phosphor](https://phosphoricons.com) (MIT).
+Papillon è derivato da [MacSweep](https://github.com/nihal4/macsweep) di S. M. Nihal Ahmed, rilasciato con licenza MIT (vedi [LICENSE](LICENSE)). Icone dell'interfaccia: [Phosphor](https://phosphoricons.com) (MIT).

@@ -1,7 +1,7 @@
 //! Menu Bar Monitor: turns the tiny helper app on or off and sets what it shows.
 //!
-//! The helper ("Alfred Monitor.app", inside Alfred.app) runs on its own as
-//! a login item, so Alfred itself never has to stay open. It is off until
+//! The helper ("Papillon Monitor.app", inside Papillon.app) runs on its own as
+//! a login item, so Papillon itself never has to stay open. It is off until
 //! the user turns it on here, and turning it off removes it completely.
 use crate::fsutil;
 use crate::job::{self, Job};
@@ -43,10 +43,10 @@ fn plist_path() -> PathBuf {
     fsutil::home().join(format!("Library/LaunchAgents/{LABEL}.plist"))
 }
 
-/// The helper's executable inside this copy of Alfred.app.
+/// The helper's executable inside this copy of Papillon.app.
 fn helper_exe() -> Option<PathBuf> {
     let contents = std::env::current_exe().ok()?.parent()?.parent()?.to_path_buf();
-    let exe = contents.join("Library/LoginItems/Alfred Monitor.app/Contents/MacOS/alfred-monitor");
+    let exe = contents.join("Library/LoginItems/Papillon Monitor.app/Contents/MacOS/papillon-monitor");
     exe.exists().then_some(exe)
 }
 
@@ -84,20 +84,20 @@ fn login_item(exe: &std::path::Path) -> plist::Value {
     plist::Value::Dictionary(d)
 }
 
-/// A login item must point at a copy of Alfred that will still be there
+/// A login item must point at a copy of Papillon that will still be there
 /// after a restart. Apps opened from Downloads are run by macOS from a hidden
 /// temporary folder ("App Translocation"), and disk images get unmounted.
 fn install_problem(exe: &std::path::Path) -> Option<&'static str> {
     let p = exe.to_string_lossy();
     if p.contains("/AppTranslocation/") || p.starts_with("/Volumes/") || p.starts_with("/private/var/folders/") {
-        Some("Sposta Alfred nella cartella Applicazioni, aprilo da lì e poi attiva il cruscotto.")
+        Some("Sposta Papillon nella cartella Applicazioni, aprilo da lì e poi attiva il cruscotto.")
     } else {
         None
     }
 }
 
 fn turn_on() -> Result<(), String> {
-    let exe = helper_exe().ok_or("Questa copia di Alfred non include il monitor. Installa l'ultima versione.")?;
+    let exe = helper_exe().ok_or("Questa copia di Papillon non include il monitor. Installa l'ultima versione.")?;
     if let Some(problem) = install_problem(&exe) {
         return Err(problem.into());
     }
@@ -119,7 +119,7 @@ fn turn_on() -> Result<(), String> {
     }
 }
 
-/// Records which Alfred version started the monitor.
+/// Records which Papillon version started the monitor.
 fn version_path() -> PathBuf {
     conf_path().with_file_name("monitor.version")
 }
@@ -128,7 +128,7 @@ fn remember_version() {
     let _ = std::fs::write(version_path(), env!("CARGO_PKG_VERSION"));
 }
 
-/// The running monitor is older than the helper inside this Alfred: the
+/// The running monitor is older than the helper inside this Papillon: the
 /// app was updated (new version), or rebuilt/re-copied after it started.
 fn running_is_outdated(exe: &std::path::Path) -> bool {
     let recorded = std::fs::read_to_string(version_path()).unwrap_or_default();
@@ -140,7 +140,7 @@ fn running_is_outdated(exe: &std::path::Path) -> bool {
         .ok()
         .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
         .map(|d| d.as_secs());
-    match (crate::health::find_process("alfred-monitor"), changed) {
+    match (crate::health::find_process("papillon-monitor"), changed) {
         (Some(p), Some(c)) => c > p.started,
         _ => false,
     }
@@ -165,7 +165,7 @@ fn notify_monitor() {
     }
 }
 
-/// If Alfred was moved or updated, point the login item at this copy and
+/// If Papillon was moved or updated, point the login item at this copy and
 /// restart the monitor, so it never keeps running an old version until logout.
 pub fn repair_on_launch() {
     if !is_on() {
@@ -205,7 +205,7 @@ struct Probe {
 }
 
 fn probe() -> Probe {
-    let running = crate::health::find_process("alfred-monitor");
+    let running = crate::health::find_process("papillon-monitor");
     Probe {
         on: is_on(),
         memory: running.and_then(|p| footprint(p.pid)),
@@ -286,7 +286,7 @@ impl Monitor {
             self.probe_job = Some(Job::spawn(&ctx, |_, _| probe()));
         }
         if let Some(pr) = job::poll(&mut self.probe_job, &ctx) {
-            // The helper's own menu can turn it off while Alfred is open.
+            // The helper's own menu can turn it off while Papillon is open.
             if self.switching.is_none() {
                 self.on = pr.on;
             }
@@ -336,7 +336,7 @@ impl Monitor {
                         // Switched on, but not running: usually blocked in Login Items.
                         (None, true, false, _) => (
                             "Attivo, ma non in esecuzione. Forse macOS lo blocca: in Impostazioni di Sistema › Generali › Elementi login, \
-                             consenti alfred-monitor in background, poi disattivalo e riattivalo qui."
+                             consenti papillon-monitor in background, poi disattivalo e riattivalo qui."
                                 .to_string(),
                             true,
                         ),
@@ -390,7 +390,7 @@ impl Monitor {
                         });
                     });
                 ui.add_space(8.0);
-                ui.label(theme::dim("Accanto al papillon:", 12.5));
+                ui.label(theme::dim("Accanto all'icona:", 12.5));
                 let mut changed = false;
                 changed |= ui.checkbox(&mut self.config.cpu, "CPU").changed();
                 changed |= ui.checkbox(&mut self.config.ram, "Memoria").changed();
@@ -416,7 +416,7 @@ impl Monitor {
             });
             ui.add_space(6.0);
             ui.label(theme::dim(
-                "Clic sul papillon per il cruscotto: disco, memoria, CPU, batteria, rete e Cestino. È un piccolo aiutante separato, Alfred non resta aperto. Le modifiche valgono subito; disattivandolo viene rimosso del tutto.",
+                "Clic sull'icona nella barra per il cruscotto: disco, memoria, CPU, batteria, rete e Cestino. È un piccolo aiutante separato, Papillon non resta aperto. Le modifiche valgono subito; disattivandolo viene rimosso del tutto.",
                 12.0,
             ));
         });
@@ -442,11 +442,11 @@ mod tests {
 
     #[test]
     fn temporary_copies_are_refused() {
-        let ok = std::path::Path::new("/Applications/Alfred.app/Contents/Library/LoginItems/x");
+        let ok = std::path::Path::new("/Applications/Papillon.app/Contents/Library/LoginItems/x");
         assert!(install_problem(ok).is_none());
         for bad in [
-            "/private/var/folders/ab/T/AppTranslocation/1234/d/Alfred.app/Contents/x",
-            "/Volumes/Alfred/Alfred.app/Contents/x",
+            "/private/var/folders/ab/T/AppTranslocation/1234/d/Papillon.app/Contents/x",
+            "/Volumes/Papillon/Papillon.app/Contents/x",
         ] {
             assert!(install_problem(std::path::Path::new(bad)).is_some(), "{bad}");
         }
@@ -454,7 +454,7 @@ mod tests {
 
     #[test]
     fn login_item_restarts_only_after_a_crash() {
-        let v = login_item(std::path::Path::new("/Applications/Alfred.app/x"));
+        let v = login_item(std::path::Path::new("/Applications/Papillon.app/x"));
         let d = v.as_dictionary().unwrap();
         assert_eq!(d.get("Label").and_then(|v| v.as_string()), Some(LABEL));
         assert_eq!(d.get("RunAtLoad").and_then(|v| v.as_boolean()), Some(true));

@@ -216,7 +216,7 @@ impl Agents {
                                     }
                                     theme::badge(ui, it.scope, Color32::from_white_alpha(120));
                                     if it.label == crate::monitor::LABEL {
-                                        theme::badge(ui, "Monitor di Alfred nella barra dei menu", theme::MONITOR.accent);
+                                        theme::badge(ui, "Cruscotto di Papillon nella barra dei menu", theme::MONITOR.accent);
                                     }
                                     ui.with_layout(Layout::top_down(egui::Align::Min), |ui| {
                                         let r = ui.add(

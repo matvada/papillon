@@ -32,7 +32,7 @@ profile_parts=(
   "WebStorage|site data: storage buckets"
 )
 
-echo "Alfred browser survey — $(date '+%Y-%m-%d %H:%M')  macOS $(sw_vers -productVersion) $(uname -m)"
+echo "Papillon browser survey — $(date '+%Y-%m-%d %H:%M')  macOS $(sw_vers -productVersion) $(uname -m)"
 
 for b in "${browsers[@]}"; do
   IFS='|' read -r name data cache <<<"$b"

@@ -357,7 +357,7 @@ fn profile_dirs(data: &Path) -> Vec<String> {
     v
 }
 
-/// Does this folder hold a model file (not one Alfred knows by name)?
+/// Does this folder hold a model file (not one Papillon knows by name)?
 fn holds_model_file(dir: &Path) -> bool {
     dir.join("weights.bin").is_file() || fsutil::children(dir).iter().any(|c| c.join("weights.bin").is_file())
 }
@@ -385,7 +385,7 @@ fn breakdown(parts: &[(&str, u64)]) -> String {
         .join(" · ")
 }
 
-/// Everything one profile holds that Alfred can list.
+/// Everything one profile holds that Papillon can list.
 fn scan_profile(data: &Path, cache: &Path, dir: &str, label: &str) -> Vec<Item> {
     let p = data.join(dir);
     let mut items = Vec::new();
@@ -475,7 +475,7 @@ fn scan_profile(data: &Path, cache: &Path, dir: &str, label: &str) -> Vec<Item> 
         items.push(Item {
             group: Group::Site,
             title: if unknown {
-                "Siti che Alfred non sa identificare".into()
+                "Siti che Papillon non sa identificare".into()
             } else {
                 host
             },
@@ -526,7 +526,7 @@ fn scan_browser(
             Some((_, t, w)) => (t.to_string(), w.to_string()),
             None => (
                 folder.clone(),
-                "Contiene un file di modello IA (weights.bin) che Alfred non conosce per nome.".into(),
+                "Contiene un file di modello IA (weights.bin) che Papillon non conosce per nome.".into(),
             ),
         };
         let version = model_version(&e).map(|v| format!(" Versione {v}.")).unwrap_or_default();
@@ -609,7 +609,7 @@ pub fn scan() -> Vec<Browser> {
 }
 
 /// Plain-text listing of everything the scan found, with every path, for
-/// `Alfred --browser-report`. Reads only.
+/// `Papillon --browser-report`. Reads only.
 pub fn report(browsers: &[Browser]) -> String {
     let home = fsutil::home();
     let mut out = String::new();

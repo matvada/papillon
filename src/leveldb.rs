@@ -1,7 +1,7 @@
 //! A tiny, read-only LevelDB reader.
 //!
 //! Chrome keeps some small indexes in LevelDB, such as which numbered
-//! "File System" folder belongs to which website. Alfred only needs to
+//! "File System" folder belongs to which website. Papillon only needs to
 //! read them, and must never change a browser's files, so instead of
 //! opening the database with a LevelDB library (which recovers and rewrites
 //! files on open) this reads the files directly and changes nothing.
@@ -125,7 +125,7 @@ fn block(file: &[u8], handle: (u64, u64)) -> Option<Vec<u8>> {
             let len = snap::raw::decompress_len(raw).ok()?;
             (len <= MAX_BLOCK).then(|| snap::raw::Decoder::new().decompress_vec(raw).ok())?
         }
-        _ => None, // a compression Alfred doesn't know: skip rather than guess
+        _ => None, // a compression Papillon doesn't know: skip rather than guess
     }
 }
 

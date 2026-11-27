@@ -457,7 +457,7 @@ pub fn load_icon(app: &Path, icon_file: Option<&str>) -> Option<ColorImage> {
 /// Newer apps keep their icon in an asset catalog instead of an .icns file.
 /// For those, ask macOS (Quick Look) to render the icon Finder shows.
 pub fn system_icon(app: &Path) -> Option<ColorImage> {
-    let dir = std::env::temp_dir().join(format!("alfred-icons-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("papillon-icons-{}", std::process::id()));
     std::fs::create_dir_all(&dir).ok()?;
     Command::new("/usr/bin/qlmanage")
         .args(["-t", "-s", "128", "-o"])
@@ -479,7 +479,7 @@ fn decode_png(path: &Path) -> Option<ColorImage> {
 }
 
 /// A PNG held in memory (e.g. a website's icon from the browser's database).
-/// Website icons are small (Alfred asks for 16–128 px); anything claiming
+/// Website icons are small (Papillon asks for 16–128 px); anything claiming
 /// to be bigger than 256 px is refused before any memory is set aside.
 pub fn decode_png_bytes(bytes: &[u8]) -> Option<ColorImage> {
     decode_png_from(std::io::Cursor::new(bytes), 256)
@@ -487,7 +487,7 @@ pub fn decode_png_bytes(bytes: &[u8]) -> Option<ColorImage> {
 
 /// Decodes a PNG no wider or taller than `max_side` pixels. The size the
 /// file claims is checked before decoding, so a file claiming to be huge
-/// can't make Alfred set aside lots of memory.
+/// can't make Papillon set aside lots of memory.
 fn decode_png_from<R: std::io::BufRead + std::io::Seek>(reader: R, max_side: u32) -> Option<ColorImage> {
     let mut dec = png::Decoder::new_with_limits(reader, png::Limits { bytes: 16 * 1024 * 1024 });
     dec.set_transformations(png::Transformations::EXPAND | png::Transformations::STRIP_16);
@@ -1134,7 +1134,7 @@ mod tests {
     use std::fs;
 
     fn tmp(name: &str) -> PathBuf {
-        let d = std::env::temp_dir().join(format!("alfred-apps-{name}-{}", std::process::id()));
+        let d = std::env::temp_dir().join(format!("papillon-apps-{name}-{}", std::process::id()));
         let _ = fs::remove_dir_all(&d);
         fs::create_dir_all(&d).unwrap();
         d

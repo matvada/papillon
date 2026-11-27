@@ -644,7 +644,7 @@ mod tests {
 
     #[test]
     fn app_data_libraries_hidden_folders_and_packages_are_never_listed() {
-        let d = std::env::temp_dir().join(format!("alfred-large-{}", std::process::id()));
+        let d = std::env::temp_dir().join(format!("papillon-large-{}", std::process::id()));
         let _ = fs::remove_dir_all(&d);
         let big = vec![1u8; 20_000];
         for p in [

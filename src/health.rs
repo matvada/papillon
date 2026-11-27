@@ -201,7 +201,7 @@ pub fn fmt_uptime(secs: u64) -> String {
     }
 }
 
-/// Key–value lines for `Alfred --health-report`, used by the validation
+/// Key–value lines for `Papillon --health-report`, used by the validation
 /// script to compare our values with Apple's tools.
 pub fn report(h: &Health) -> String {
     let mut out = Vec::new();

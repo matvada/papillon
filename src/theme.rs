@@ -44,8 +44,8 @@ pub mod icon {
     pub const GLOBE: &str = "\u{E288}";
     pub const ARROW_CIRCLE_UP: &str = "\u{E030}";
     pub const GAME_CONTROLLER: &str = "\u{E26E}";
-    /// Not a font glyph: Alfred's bow tie, drawn as vector shapes by [`super::glyph`].
-    pub const BOWTIE: &str = "alfred-bowtie";
+    /// Not a font glyph: Papillon's bow tie, drawn as vector shapes by [`super::glyph`].
+    pub const BOWTIE: &str = "papillon-bowtie";
 }
 
 /// Background gradient + accent for one section.
@@ -56,7 +56,7 @@ pub struct Palette {
     pub accent: Color32,
 }
 
-/// Alfred's own colours: a midnight-blue tailcoat with gold buttons.
+/// Papillon's own colours: a midnight-blue tailcoat with gold buttons.
 pub const SMART: Palette = Palette {
     top: Color32::from_rgb(0x0c, 0x10, 0x22),
     bottom: Color32::from_rgb(0x2c, 0x2a, 0x52),
@@ -190,7 +190,7 @@ fn map_font(path: &str) -> Option<egui::epaint::text::Blob> {
     Some(Arc::new(map))
 }
 
-/// The font chains Alfred draws with: San Francisco in three weights,
+/// The font chains Papillon draws with: San Francisco in three weights,
 /// then the Mac's fallbacks (or egui's own fonts where those exist, i.e.
 /// on Linux), then the Phosphor icons.
 pub fn font_definitions() -> egui::FontDefinitions {
@@ -358,13 +358,13 @@ pub fn arc(painter: &egui::Painter, c: Pos2, r: f32, from: f32, to: f32, stroke:
     painter.add(Shape::line(pts, stroke));
 }
 
-/// Text colour on a round button: the dark tuxedo on Alfred's gold,
+/// Text colour on a round button: the dark tuxedo on Papillon's gold,
 /// white on every other section's colour.
 pub fn on_accent(accent: Color32) -> Color32 {
     if accent == SMART.accent { TUXEDO } else { Color32::WHITE }
 }
 
-/// Draws an icon centred on `c`: a Phosphor glyph, or Alfred's bow tie.
+/// Draws an icon centred on `c`: a Phosphor glyph, or Papillon's bow tie.
 /// `size` is the font size the glyph would have.
 pub fn glyph(painter: &egui::Painter, c: Pos2, glyph: &str, size: f32, color: Color32) {
     if glyph == icon::BOWTIE {
@@ -725,7 +725,7 @@ mod font_tests {
     }
 
     /// On a Mac, text uses San Francisco, then the Mac's own fallbacks, and
-    /// between them every character Alfred's interface draws, plus
+    /// between them every character Papillon's interface draws, plus
     /// file names in other scripts, has a glyph.
     #[cfg(target_os = "macos")]
     #[test]

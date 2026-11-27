@@ -1,10 +1,10 @@
 ---
 name: Feature request
-about: Suggest an idea for Alfred
+about: Suggest an idea for Papillon
 labels: enhancement
 ---
 
-**What would you like Alfred to do?**
+**What would you like Papillon to do?**
 
 **Why is it useful?**
 

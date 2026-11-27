@@ -1,16 +1,16 @@
 #!/bin/bash
 # Checks every Mac Health value against Apple's own tools on this Mac.
 #
-#   scripts/validate-health.sh                       # uses /Applications/Alfred.app
-#   scripts/validate-health.sh dist/Alfred.app     # or another copy
+#   scripts/validate-health.sh                       # uses /Applications/Papillon.app
+#   scripts/validate-health.sh dist/Papillon.app     # or another copy
 #
-# Prints a Markdown table: what Alfred shows, what the reference tool
+# Prints a Markdown table: what Papillon shows, what the reference tool
 # says, and whether they match. Disk details are checked against smartctl
 # (brew install smartmontools); without it those rows say "no reference".
 set -uo pipefail
 
-APP=${1:-/Applications/Alfred.app}
-ours=$("$APP/Contents/MacOS/Alfred" --health-report) || { echo "Couldn't run $APP" >&2; exit 1; }
+APP=${1:-/Applications/Papillon.app}
+ours=$("$APP/Contents/MacOS/Papillon" --health-report) || { echo "Couldn't run $APP" >&2; exit 1; }
 get() { printf '%s\n' "$ours" | sed -n "s/^$1=//p"; }
 
 power=$(system_profiler SPPowerDataType 2>/dev/null)
@@ -25,7 +25,7 @@ ioreg_key() { printf '%s' "$battery_xml" | plutil -extract "0.BatteryData.$1" ra
 smart_num() { printf '%s\n' "$smart" | sed -n "s/^$1: *//p" | head -1 | awk '{print $1}' | tr -d ',%'; }
 
 pass=0; fail=0; skip=0
-echo "| Item | Alfred | Reference | Source | Match |"
+echo "| Item | Papillon | Reference | Source | Match |"
 echo "|---|---|---|---|---|"
 # row "Item" ours reference "source" [tolerance]
 row() {

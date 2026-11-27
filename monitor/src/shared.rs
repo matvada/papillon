@@ -1,16 +1,16 @@
-//! Shared by Alfred and the menu-bar helper, so the two can't drift apart:
+//! Shared by Papillon and the menu-bar helper, so the two can't drift apart:
 //! the helper's launchd label, the settings-changed notification, and the
 //! settings file format.
 
 /// launchd label of the helper's login item.
-pub const LABEL: &str = "com.matvada.alfred.monitor";
-/// Darwin notification Alfred posts after saving new settings.
-pub const RELOAD: &str = "com.matvada.alfred.monitor.reload";
+pub const LABEL: &str = "com.matvada.papillon.monitor";
+/// Darwin notification Papillon posts after saving new settings.
+pub const RELOAD: &str = "com.matvada.papillon.monitor.reload";
 /// Settings file, relative to the home folder.
-pub const CONF: &str = "Library/Application Support/Alfred/monitor.conf";
+pub const CONF: &str = "Library/Application Support/Papillon/monitor.conf";
 /// The dashboard writes a section name here ("junk", "health"…) before
-/// opening Alfred; Alfred reads it, deletes it and shows that section.
-pub const OPEN_PANE: &str = "Library/Application Support/Alfred/open-pane";
+/// opening Papillon; Papillon reads it, deletes it and shows that section.
+pub const OPEN_PANE: &str = "Library/Application Support/Papillon/open-pane";
 
 /// What the menu bar shows, saved as `key=value` lines.
 #[derive(Clone, Copy, Debug, PartialEq)]

@@ -209,7 +209,7 @@ struct App {
     agents: agents::Agents,
     health: health_ui::HealthPane,
     sys: Sys,
-    /// Asking GitHub whether a newer Alfred exists (once, at launch).
+    /// Asking GitHub whether a newer Papillon exists (once, at launch).
     update_job: Option<Job<Option<update::Release>>>,
     new_release: Option<update::Release>,
     /// When the dashboard's "open this section" file was last looked for.
@@ -219,7 +219,7 @@ struct App {
 impl App {
     fn new(cc: &eframe::CreationContext<'_>) -> Self {
         theme::setup(&cc.egui_ctx);
-        // If Alfred was moved or updated, keep the monitor pointing at this copy.
+        // If Papillon was moved or updated, keep the monitor pointing at this copy.
         std::thread::spawn(monitor::repair_on_launch);
         Self {
             failure: None,
@@ -241,8 +241,8 @@ impl App {
     }
 
     /// The menu-bar dashboard asks for a section by leaving its name in a
-    /// small file, then opening Alfred. Looked for at most once a second,
-    /// and only when Alfred is drawing anyway (opening it makes it draw).
+    /// small file, then opening Papillon. Looked for at most once a second,
+    /// and only when Papillon is drawing anyway (opening it makes it draw).
     fn take_pane_request(&mut self, now: f64) {
         if now - self.pane_check < 1.0 {
             return;
@@ -291,7 +291,7 @@ impl App {
                     ui.add_space(6.0);
                     let (mark, _) = ui.allocate_exact_size(vec2(26.0, 20.0), Sense::hover());
                     theme::bowtie(ui.painter(), mark.center(), 24.0, theme::SMART.accent);
-                    ui.label(theme::bold("Alfred", 20.0));
+                    ui.label(theme::bold("Papillon", 20.0));
                 });
                 ui.add_space(14.0);
                 for pane in Pane::ALL {
@@ -335,9 +335,9 @@ impl App {
                             ui.vertical(|ui| {
                             ui.label(theme::semi(format!("{}  Accesso completo al disco disattivato", icon::LOCK_SIMPLE), 12.5));
                             if fsutil::app_bundle().is_none() {
-                                ui.label(theme::dim("Lo stai avviando dal Terminale. Apri invece Alfred.app da Applicazioni.", 11.0));
+                                ui.label(theme::dim("Lo stai avviando dal Terminale. Apri invece Papillon.app da Applicazioni.", 11.0));
                             } else {
-                                ui.label(theme::dim("Attivalo e riavvia l'app. Dopo una nuova build, togli Alfred dall'elenco e aggiungilo di nuovo.", 11.0));
+                                ui.label(theme::dim("Attivalo e riavvia l'app. Dopo una nuova build, togli Papillon dall'elenco e aggiungilo di nuovo.", 11.0));
                             }
                             ui.horizontal(|ui| {
                                 if ui.link(theme::text("Apri Impostazioni", 12.0)).clicked() {
@@ -363,7 +363,7 @@ impl App {
                         .show(ui, |ui| {
                             ui.set_width(ui.available_width());
                             ui.label(theme::semi(
-                                format!("{}  È disponibile Alfred {}", icon::ARROW_CIRCLE_UP, r.version),
+                                format!("{}  È disponibile Papillon {}", icon::ARROW_CIRCLE_UP, r.version),
                                 12.5,
                             ));
                             ui.label(theme::dim(
@@ -533,7 +533,7 @@ impl App {
                     ui.add_space(ui.available_height() * 0.08);
                     theme::hero(ui, icon::BOWTIE, p, 160.0, false, None);
                     ui.add_space(8.0);
-                    ui.label(theme::bold("Buongiorno, sono Alfred", 32.0));
+                    ui.label(theme::bold("Buongiorno, sono Papillon", 32.0));
                     ui.label(theme::dim(
                         "Avvia una scansione rapida: trovo io ciò che si può eliminare senza rischi.",
                         15.0,
@@ -665,9 +665,9 @@ impl eframe::App for App {
 }
 
 fn main() -> eframe::Result {
-    // `Alfred --health-report` prints the Mac Health values and exits.
+    // `Papillon --health-report` prints the Mac Health values and exits.
     // scripts/validate-health.sh compares them with Apple's own tools.
-    // `Alfred --browser-report` lists what Browser Cleanup finds, with paths.
+    // `Papillon --browser-report` lists what Browser Cleanup finds, with paths.
     if std::env::args().any(|a| a == "--browser-report") {
         println!("{}", browsers::report(&browsers::scan()));
         return Ok(());
@@ -679,7 +679,7 @@ fn main() -> eframe::Result {
 
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
-            .with_title("Alfred")
+            .with_title("Papillon")
             .with_inner_size([1180.0, 760.0])
             .with_min_inner_size([980.0, 640.0])
             .with_fullsize_content_view(true)
@@ -687,5 +687,5 @@ fn main() -> eframe::Result {
             .with_title_shown(false),
         ..Default::default()
     };
-    eframe::run_native("Alfred", options, Box::new(|cc| Ok(Box::new(App::new(cc)))))
+    eframe::run_native("Papillon", options, Box::new(|cc| Ok(Box::new(App::new(cc)))))
 }

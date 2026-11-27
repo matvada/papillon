@@ -361,7 +361,7 @@ fn trash_with_admin(paths: &[PathBuf]) -> bool {
         .unwrap_or(0);
     let script = admin_trash_script(paths, &trash_dir(), &user, stamp);
     let applescript = format!(
-        "do shell script \"{}\" with administrator privileges with prompt \"Alfred ha bisogno della tua password per spostare questi elementi nel Cestino.\"",
+        "do shell script \"{}\" with administrator privileges with prompt \"Papillon ha bisogno della tua password per spostare questi elementi nel Cestino.\"",
         script.replace('\\', "\\\\").replace('"', "\\\"")
     );
     match Command::new("/usr/bin/osascript").args(["-e", &applescript]).output() {
@@ -572,7 +572,7 @@ mod tests {
 
     #[test]
     fn broken_links_are_detected_and_moved() {
-        let d = std::env::temp_dir().join(format!("alfred-link-{}", std::process::id()));
+        let d = std::env::temp_dir().join(format!("papillon-link-{}", std::process::id()));
         let _ = fs::remove_dir_all(&d);
         fs::create_dir_all(d.join("trash")).unwrap();
         let link = d.join("JDownloader2.app");

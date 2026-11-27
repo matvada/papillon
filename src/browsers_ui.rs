@@ -397,7 +397,7 @@ impl BrowsersPane {
                 ui.add_space(80.0);
                 ui.label(theme::ic(icon::CHECK_CIRCLE, 44.0));
                 ui.label(theme::dim(
-                    "Nessun browser supportato trovato. Alfred supporta Chrome, Brave, Edge, Arc, Vivaldi, Opera e Chromium.",
+                    "Nessun browser supportato trovato. Papillon supporta Chrome, Brave, Edge, Arc, Vivaldi, Opera e Chromium.",
                     14.0,
                 ));
             });
