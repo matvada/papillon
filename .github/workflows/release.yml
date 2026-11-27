@@ -6,6 +6,8 @@ name: Release
 on:
   push:
     tags: ["v*"]
+    # A push to main publishes the version in Cargo.toml if it isn't out yet.
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -16,6 +18,21 @@ jobs:
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Work out the version and whether it is already published
+        id: ver
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          v=$(grep -m1 '^version' Cargo.toml | cut -d'"' -f2)
+          echo "tag=v$v" >> "$GITHUB_OUTPUT"
+          if [[ "$GITHUB_REF" == refs/tags/* ]]; then
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          elif [[ "$GITHUB_REF" == refs/heads/main ]] && ! gh release view "v$v" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+          fi
 
       # Stop before building if the tag doesn't match the code: tagging main
       # before the release branch is merged would publish the old version.
@@ -51,10 +68,12 @@ jobs:
           path: dist/Alfred-*.zip
 
       - name: Write release notes
-        if: startsWith(github.ref, 'refs/tags/')
+        if: steps.ver.outputs.publish == 'true'
+        env:
+          TAG: ${{ steps.ver.outputs.tag }}
         run: |
           {
-            echo "**Scarica \`Alfred-${GITHUB_REF_NAME#v}.zip\`, decomprimilo e sposta Alfred in Applicazioni.**"
+            echo "**Scarica \`Alfred-${TAG#v}.zip\`, decomprimilo e sposta Alfred in Applicazioni.**"
             echo
             echo "L'app non è notarizzata da Apple, quindi macOS blocca il primo avvio."
             echo "Aprila una volta, poi vai in **Impostazioni di Sistema → Privacy e sicurezza** e clicca **Apri comunque**."
@@ -64,14 +83,17 @@ jobs:
             echo "Funziona su Mac Apple Silicon e Intel (macOS 11 o successivo)."
             echo
             # This version's section of CHANGELOG.md (without its heading).
-            awk -v v="## ${GITHUB_REF_NAME}" '$0==v{on=1;next} /^## /{on=0} on' CHANGELOG.md
+            awk -v v="## ${TAG}" '$0==v{on=1;next} /^## /{on=0} on' CHANGELOG.md
           } > notes.md
           cat notes.md
 
       - name: Publish release
-        if: startsWith(github.ref, 'refs/tags/')
+        if: steps.ver.outputs.publish == 'true'
         uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
         with:
+          tag_name: ${{ steps.ver.outputs.tag }}
+          name: Alfred ${{ steps.ver.outputs.tag }}
+          target_commitish: ${{ github.sha }}
           files: dist/Alfred-*.zip
           body_path: notes.md
           generate_release_notes: true
