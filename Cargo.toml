@@ -4,7 +4,7 @@ version = "1.0.0"
 edition = "2024"
 description = "Papillon: il maggiordomo che tiene in ordine il tuo Mac"
 license = "MIT"
-repository = "https://github.com/matvada/alfred"
+repository = "https://github.com/matvada/papillon"
 authors = ["Matteo Vada", "S. M. Nihal Ahmed (MacSweep)"]
 
 [dependencies]

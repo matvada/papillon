@@ -4,7 +4,7 @@ version = "1.0.0"
 edition = "2024"
 description = "Il papillon di Papillon nella barra dei menu e il suo cruscotto"
 license = "MIT"
-repository = "https://github.com/matvada/alfred"
+repository = "https://github.com/matvada/papillon"
 authors = ["Matteo Vada", "S. M. Nihal Ahmed (MacSweep)"]
 
 # Only native macOS frameworks: no graphics engine, no async runtime.

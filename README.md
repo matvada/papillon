@@ -28,7 +28,7 @@ Elimina i file inutili, trova file grandi e dimenticati e duplicati, disinstalla
 
 ## Installazione
 
-1. Scarica `Papillon-x.y.z.zip` dalle [Release](https://github.com/matvada/alfred/releases/latest), decomprimilo e sposta **Papillon** in **Applicazioni**.
+1. Scarica `Papillon-x.y.z.zip` dalle [Release](https://github.com/matvada/papillon/releases/latest), decomprimilo e sposta **Papillon** in **Applicazioni**.
 2. L'app non è notarizzata da Apple, quindi al primo avvio macOS la blocca: aprila una volta, poi **Impostazioni di Sistema › Privacy e sicurezza › Apri comunque**. In alternativa, nel Terminale: `xattr -dr com.apple.quarantine /Applications/Papillon.app`
 3. Attiva Papillon in **Impostazioni di Sistema › Privacy e sicurezza › Accesso completo al disco**, poi riaprilo.
 

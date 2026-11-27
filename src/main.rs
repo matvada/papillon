@@ -643,7 +643,7 @@ impl eframe::App for App {
                                 self.failure = None;
                             }
                             if ui.link(theme::text("Segnala", 12.5)).clicked() {
-                                fsutil::open("https://github.com/matvada/alfred/issues/new");
+                                fsutil::open("https://github.com/matvada/papillon/issues/new");
                             }
                         });
                     });

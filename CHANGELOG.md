@@ -8,7 +8,7 @@ Prima versione di **Papillon**, derivata da [MacSweep](https://github.com/nihal4
 - **Nuova identità:** nome Papillon, icona flat con smoking e papillon, colori blu notte e oro nella home.
 - **Bordi puliti:** i cerchi grandi (icona di sezione, pulsante tondo) ora hanno il contorno sfumato di un pixel invece dei bordi a scalini; le icone delle app e dei browser sono ridotte con mipmap, quindi niente più contorni frastagliati.
 - **Cruscotto nella barra dei menu:** un papillon nella barra; con un clic si apre un pannello con disco, memoria, CPU, batteria, rete e Cestino, lo stato del Mac ("in ordine" o cosa sistemare) e i pulsanti Scansione rapida, Pulisci, Dettagli, Salute e Svuota. Per impostazione predefinita mostra solo il papillon; CPU, RAM e spazio libero si possono aggiungere accanto.
-- Il controllo aggiornamenti guarda le release di matvada/alfred.
+- Il controllo aggiornamenti guarda le release di matvada/papillon.
 
 ## v0.3.0
 
