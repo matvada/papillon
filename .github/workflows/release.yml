@@ -6,7 +6,12 @@ name: Release
 on:
   push:
     tags: ["v*"]
-    # A push to main publishes the version in Cargo.toml if it isn't out yet.
+  # After CI passes on main, publish the version in Cargo.toml if it isn't
+  # out yet. Running after CI, not beside it, means the two never compete for
+  # GitHub's scarce macOS runners.
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
     branches: [main]
   workflow_dispatch:
 
@@ -16,8 +21,11 @@ permissions:
 jobs:
   build:
     runs-on: macos-latest
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
 
       - name: Work out the version and whether it is already published
         id: ver
@@ -93,7 +101,7 @@ jobs:
         with:
           tag_name: ${{ steps.ver.outputs.tag }}
           name: Papillon ${{ steps.ver.outputs.tag }}
-          target_commitish: ${{ github.sha }}
+          target_commitish: ${{ github.event.workflow_run.head_sha || github.sha }}
           files: dist/Papillon-*.zip
           body_path: notes.md
           generate_release_notes: true
