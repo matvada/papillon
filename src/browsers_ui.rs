@@ -37,10 +37,10 @@ impl Sort {
     const ALL: [Sort; 4] = [Sort::Size, Sort::Profile, Sort::Name, Sort::Recent];
     fn label(self) -> &'static str {
         match self {
-            Sort::Size => "Size",
-            Sort::Profile => "Profile",
-            Sort::Name => "Name",
-            Sort::Recent => "Recent",
+            Sort::Size => "Dimensione",
+            Sort::Profile => "Profilo",
+            Sort::Name => "Nome",
+            Sort::Recent => "Recenti",
         }
     }
 }
@@ -115,8 +115,8 @@ impl Default for BrowsersPane {
 
 fn group_info(g: Group) -> (&'static str, &'static str, Color32) {
     match g {
-        Group::Model => ("AI models", icon::BRAIN, MODEL_COLOR),
-        Group::Site => ("Website data", icon::GAME_CONTROLLER, SITE_COLOR),
+        Group::Model => ("Modelli di IA", icon::BRAIN, MODEL_COLOR),
+        Group::Site => ("Dati dei siti", icon::GAME_CONTROLLER, SITE_COLOR),
         Group::Junk => ("Cache", icon::BROOM, CACHE_COLOR),
     }
 }
@@ -233,12 +233,20 @@ impl BrowsersPane {
             for l in logos {
                 match l {
                     Logo::Browser(name, img) => {
-                        let tex = ctx.load_texture(format!("browser-{name}"), img, TextureOptions::LINEAR);
+                        let tex = ctx.load_texture(
+                            format!("browser-{name}"),
+                            img,
+                            TextureOptions::LINEAR.with_mipmap_mode(Some(egui::TextureFilter::Linear)),
+                        );
                         self.browser_logos.insert(name, tex);
                     }
                     Logo::Site(dir, host, img) => {
                         let id = format!("site-{}-{host}", dir.display());
-                        let tex = ctx.load_texture(id, img, TextureOptions::LINEAR);
+                        let tex = ctx.load_texture(
+                            id,
+                            img,
+                            TextureOptions::LINEAR.with_mipmap_mode(Some(egui::TextureFilter::Linear)),
+                        );
                         self.site_logos.insert((dir, host), tex);
                     }
                 }
@@ -276,8 +284,8 @@ impl BrowsersPane {
                 ui,
                 p,
                 icon::GLOBE,
-                "Looking through your browsers…",
-                "Nothing is changed while scanning.",
+                "Controllo i tuoi browser…",
+                "Durante la scansione non viene modificato niente.",
             );
             return;
         }
@@ -286,8 +294,8 @@ impl BrowsersPane {
                 ui,
                 p,
                 icon::GLOBE,
-                &format!("Cleaning {}…", self.cleaning),
-                "This only takes a moment.",
+                &format!("Pulisco {}…", self.cleaning),
+                "Ci vuole solo un momento.",
             );
             return;
         }
@@ -297,14 +305,14 @@ impl BrowsersPane {
                     ui.add_space(ui.available_height() * 0.10);
                     theme::hero(ui, icon::GLOBE, p, 150.0, false, None);
                     ui.add_space(10.0);
-                    ui.label(theme::bold("Browser Cleanup", 30.0));
+                    ui.label(theme::bold("Pulizia browser", 30.0));
                     ui.label(theme::dim(
                         "See what each browser keeps on your Mac: AI models it downloaded,\n\
                          website data such as web game saves, and cache. You choose what goes.",
                         15.0,
                     ));
                     ui.add_space(22.0);
-                    if theme::round_button(ui, "Scan", p, true).clicked() {
+                    if theme::round_button(ui, "Scansiona", p, true).clicked() {
                         self.start_scan(&ctx);
                     }
                 });
@@ -312,29 +320,29 @@ impl BrowsersPane {
             Stage::Done(name, out) => {
                 let mut parts = Vec::new();
                 if out.deleted > 0 {
-                    parts.push(format!("{} of cache deleted", fmt_size(out.deleted)));
+                    parts.push(format!("{} di cache eliminati", fmt_size(out.deleted)));
                 }
                 if out.trashed > 0 {
                     parts.push(format!(
-                        "{} moved to the Trash (empty it to free the space)",
+                        "{} spostati nel Cestino (svuotalo per liberare lo spazio)",
                         fmt_size(out.trashed)
                     ));
                 }
                 let (title, sub) = if !out.skipped.is_empty() {
                     (
-                        format!("{name} is open"),
-                        format!("Nothing was changed. Quit {name} and try again."),
+                        format!("{name} è aperto"),
+                        format!("Non è stato modificato niente. Chiudi {name} e riprova."),
                     )
                 } else {
                     let mut sub = parts.join(" · ");
                     if out.failed > 0 {
                         sub.push_str(&format!(
-                            "{}{} couldn't be removed.",
+                            "{}Non rimossi: {}.",
                             if sub.is_empty() { "" } else { ". " },
-                            theme::plural(out.failed, "item")
+                            theme::plural(out.failed, "elemento")
                         ));
                     }
-                    (format!("{name} cleaned"), sub)
+                    (format!("{name} ripulito"), sub)
                 };
                 // Back to a fresh scan, so the list shows what's really left.
                 if done_screen(ui, p, &title, &sub) {
@@ -353,13 +361,13 @@ impl BrowsersPane {
             ui.vertical(|ui| {
                 ui.label(theme::bold(fmt_size(total), 28.0));
                 ui.label(theme::dim(
-                    format!("kept by {} on your Mac", theme::plural(self.browsers.len(), "browser")),
+                    format!("occupati da {} sul tuo Mac", theme::plural(self.browsers.len(), "browser")),
                     13.5,
                 ));
                 ui.label(
                     theme::dim(
                         format!(
-                            "{}  Passwords, cookies, history, bookmarks, extensions and sign-ins are never touched",
+                            "{}  Password, cookie, cronologia, preferiti, estensioni e accessi non vengono mai toccati",
                             icon::LOCK_SIMPLE
                         ),
                         12.0,
@@ -372,7 +380,7 @@ impl BrowsersPane {
                     ui.add_space(11.0);
                     if theme::pill(
                         ui,
-                        format!("{}  Scan again", icon::ARROW_CLOCKWISE),
+                        format!("{}  Scansiona di nuovo", icon::ARROW_CLOCKWISE),
                         Color32::from_white_alpha(35),
                     )
                     .clicked()
@@ -389,7 +397,7 @@ impl BrowsersPane {
                 ui.add_space(80.0);
                 ui.label(theme::ic(icon::CHECK_CIRCLE, 44.0));
                 ui.label(theme::dim(
-                    "No supported browser found. MacSweep supports Chrome, Brave, Edge, Arc, Vivaldi, Opera and Chromium.",
+                    "Nessun browser supportato trovato. Alfred supporta Chrome, Brave, Edge, Arc, Vivaldi, Opera e Chromium.",
                     14.0,
                 ));
             });
@@ -422,9 +430,9 @@ impl BrowsersPane {
                                 ui.add_space(9.0);
                                 ui.label(theme::semi(b.name, 14.0));
                                 let sub = if b.running {
-                                    "Open now".to_string()
+                                    "Aperto ora".to_string()
                                 } else {
-                                    theme::plural(b.profiles.len(), "profile")
+                                    theme::plural(b.profiles.len(), "profilo")
                                 };
                                 ui.label(theme::dim(sub, 11.5).color(if b.running {
                                     theme::WARN
@@ -460,16 +468,16 @@ impl BrowsersPane {
                 browser_logo(ui, logo.as_ref(), p, 42.0);
                 ui.vertical(|ui| {
                     ui.label(theme::bold(b.name, 19.0));
-                    ui.label(theme::dim(theme::plural(b.profiles.len(), "profile"), 12.5));
+                    ui.label(theme::dim(theme::plural(b.profiles.len(), "profilo"), 12.5));
                 });
             });
             if b.running {
                 ui.label(
                     theme::dim(
                         format!(
-                            "{}  {name} is open. Quit it with ⌘Q to clean: a browser can damage files that change \
-                             while it runs. If {name} has no windows but is still open, turn off \"Continue running \
-                             background apps\" in its settings.",
+                            "{}  {name} è aperto. Chiudilo con ⌘Q per pulirlo: un browser può danneggiare i file che cambiano \
+                             mentre è in uso. Se {name} non ha finestre ma è ancora aperto, disattiva \"Continua a eseguire \
+                             le app in background\" nelle sue impostazioni.",
                             icon::WARNING,
                             name = b.name
                         ),
@@ -506,35 +514,35 @@ impl BrowsersPane {
         if self.confirm {
             let mut sub = Vec::new();
             if deleted > 0 {
-                sub.push(format!("Cache ({}) is deleted.", fmt_size(deleted)));
+                sub.push(format!("La cache ({}) viene eliminata.", fmt_size(deleted)));
             }
             if trashed > 0 {
                 let what = match (sel(Group::Model).count() > 0, sel(Group::Site).count() > 0) {
-                    (true, true) => "AI models and website data",
-                    (true, false) => "AI models",
-                    _ => "Website data",
+                    (true, true) => "Modelli di IA e dati dei siti",
+                    (true, false) => "Modelli di IA",
+                    _ => "Dati dei siti",
                 };
                 sub.push(format!(
-                    "{what} ({}) go to the Trash; empty the Trash to free that space.",
+                    "{what} ({}): vanno nel Cestino; svuotalo per liberare lo spazio.",
                     fmt_size(trashed)
                 ));
             }
             let sites: Vec<&str> = sel(Group::Site).map(|i| i.title.as_str()).collect();
             let warn = (!sites.is_empty()).then(|| {
                 let names = if sites.len() > 3 {
-                    format!("{} and {} more", sites[..3].join(", "), sites.len() - 3)
+                    format!("{} e altri {}", sites[..3].join(", "), sites.len() - 3)
                 } else {
                     sites.join(", ")
                 };
-                format!("Website data for {names}: saves and offline files there will be gone, and you may be signed out.")
+                format!("Dati dei siti di {names}: salvataggi e file offline andranno persi e potresti dover rifare l'accesso.")
             });
             let name = b.name;
             match theme::confirm(
                 ui,
-                &format!("Clean {} from {name}?", theme::plural(n, "item")),
+                &format!("Pulire {} da {name}?", theme::plural(n, "elemento")),
                 &sub.join(" "),
                 warn.as_deref(),
-                &format!("{}  Clean {}", icon::BROOM, fmt_size(deleted + trashed)),
+                &format!("{}  Pulisci {}", icon::BROOM, fmt_size(deleted + trashed)),
             ) {
                 Some(true) => {
                     self.confirm = false;
@@ -547,29 +555,29 @@ impl BrowsersPane {
         }
         let name = b.name;
         let running = b.running;
-        if theme::round_button(ui, "Clean", p, n > 0 && !running).clicked() {
+        if theme::round_button(ui, "Pulisci", p, n > 0 && !running).clicked() {
             self.confirm = true;
         }
         let line = if running {
-            format!("Quit {name} with ⌘Q to clean it")
+            format!("Chiudi {name} con ⌘Q per pulirlo")
         } else {
             let mut v = Vec::new();
             if deleted > 0 {
-                v.push(format!("{} deleted", fmt_size(deleted)));
+                v.push(format!("{} eliminati", fmt_size(deleted)));
             }
             if trashed > 0 {
-                v.push(format!("{} to the Trash", fmt_size(trashed)));
+                v.push(format!("{} nel Cestino", fmt_size(trashed)));
             }
             let mut line = if v.is_empty() {
-                format!("Nothing selected in {name}")
+                format!("Niente di selezionato in {name}")
             } else {
-                format!("{} · {name} only", v.join(" · "))
+                format!("{} · solo {name}", v.join(" · "))
             };
             // Only what is shown is cleaned, so say when the filter hides ticked lines.
             if hidden > 0 {
                 line.push_str(&format!(
-                    " · {} hidden by the filter won't be cleaned",
-                    theme::plural(hidden, "ticked line")
+                    " · {} nascoste dal filtro non verranno pulite",
+                    theme::plural(hidden, "riga selezionata")
                 ));
             }
             line
@@ -603,9 +611,9 @@ fn controls(ui: &mut Ui, b: &Browser, view: &mut View) -> bool {
     let mut changed = false;
     if b.profiles.len() > 1 {
         ui.horizontal_wrapped(|ui| {
-            ui.label(theme::dim("Profile", 12.0));
+            ui.label(theme::dim("Profilo", 12.0));
             let chip = |ui: &mut Ui, label: &str, on: bool| theme::pill(ui, label, pill_fill(on)).clicked();
-            if chip(ui, "All profiles", view.profile.is_none()) {
+            if chip(ui, "Tutti i profili", view.profile.is_none()) {
                 view.profile = None;
                 changed = true;
             }
@@ -619,13 +627,13 @@ fn controls(ui: &mut Ui, b: &Browser, view: &mut View) -> bool {
     }
     ui.horizontal(|ui| {
         let search = egui::TextEdit::singleline(&mut view.query)
-            .hint_text(format!("{}  Search websites", icon::MAGNIFYING_GLASS))
+            .hint_text(format!("{}  Cerca siti", icon::MAGNIFYING_GLASS))
             .desired_width(240.0)
             .margin(vec2(10.0, 6.0));
         if ui.add(search).changed() {
             changed = true;
         }
-        if !view.query.is_empty() && theme::pill(ui, "Clear", pill_fill(false)).clicked() {
+        if !view.query.is_empty() && theme::pill(ui, "Cancella", pill_fill(false)).clicked() {
             view.query.clear();
             changed = true;
         }
@@ -636,7 +644,7 @@ fn controls(ui: &mut Ui, b: &Browser, view: &mut View) -> bool {
                     view.sort = s;
                 }
             }
-            ui.label(theme::dim("Sort", 12.5));
+            ui.label(theme::dim("Ordina", 12.5));
         });
     });
     changed
@@ -695,7 +703,7 @@ fn group_section(
         theme::icon_tile(ui, glyph, color, 32.0);
         ui.label(theme::bold(title, 16.0));
         if items.len() < all_in_group {
-            ui.label(theme::dim(format!("showing {} of {}", items.len(), all_in_group), 12.0));
+            ui.label(theme::dim(format!("{} su {} mostrati", items.len(), all_in_group), 12.0));
         }
         ui.with_layout(Layout::right_to_left(egui::Align::Center), |ui| {
             ui.label(theme::semi(
@@ -710,7 +718,13 @@ fn group_section(
     });
     ui.label(theme::dim(note, 12.0));
     if g == Group::Model && is_chrome {
-        if theme::mini_button(ui, "Open Chrome's AI settings", "Opens Chrome at Settings › AI innovations").clicked() {
+        if theme::mini_button(
+            ui,
+            "Apri le impostazioni IA di Chrome",
+            "Apre Chrome in Impostazioni › Innovazioni IA",
+        )
+        .clicked()
+        {
             let _ = std::process::Command::new("/usr/bin/open")
                 .args(["-b", bundle, "chrome://settings/ai"])
                 .spawn();
@@ -719,12 +733,12 @@ fn group_section(
     ui.add_space(4.0);
     if items.is_empty() {
         let empty = if all_in_group > 0 {
-            "Nothing matches the filter."
+            "Niente corrisponde al filtro."
         } else {
             match g {
-                Group::Model => "No AI models downloaded.",
-                Group::Site => "No website data.",
-                Group::Junk => "No cache.",
+                Group::Model => "Nessun modello di IA scaricato.",
+                Group::Site => "Nessun dato dei siti.",
+                Group::Junk => "Nessuna cache.",
             }
         };
         ui.label(theme::dim(format!("{}  {empty}", icon::CHECK_CIRCLE), 13.0));
@@ -775,7 +789,7 @@ fn group_section(
                         ui.allocate_ui_with_layout(vec2(96.0, 34.0), Layout::top_down(egui::Align::Max), |ui| {
                             ui.label(theme::semi(fmt_size(it.size), 13.0));
                             if g == Group::Site {
-                                ui.label(theme::dim(format!("used {}", fsutil::fmt_age(it.newest)), 11.0));
+                                ui.label(theme::dim(format!("usato {}", fsutil::fmt_age(it.newest)), 11.0));
                             }
                         });
                         ui.with_layout(Layout::left_to_right(egui::Align::Center), |ui| {
@@ -786,7 +800,7 @@ fn group_section(
                                             .truncate()
                                             .sense(egui::Sense::click()),
                                     );
-                                    if resp.on_hover_text("Click to reveal in Finder").clicked() {
+                                    if resp.on_hover_text("Clic per mostrarlo nel Finder").clicked() {
                                         if let Some(p) = it.paths.first() {
                                             fsutil::reveal(p);
                                         }
@@ -807,7 +821,7 @@ fn group_section(
     }
     if items.len() > shown {
         let rest = items.len() - shown;
-        if theme::mini_button(ui, format!("Show {} more", theme::plural(rest, "website")), "").clicked() {
+        if theme::mini_button(ui, format!("Mostra altri {}", theme::plural(rest, "sito")), "").clicked() {
             *all_sites = true;
         }
     }

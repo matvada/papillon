@@ -98,29 +98,37 @@ pub const MODELS: &[(&str, &str, &str)] = &[
     (
         "OptGuideOnDeviceModel",
         "Gemini Nano",
-        "Google's on-device language model, used for Help me write, page summaries and tab organising.",
+        "Il modello linguistico locale di Google, usato per Aiutami a scrivere, riassunti delle pagine e organizzazione delle schede.",
     ),
     (
         "OptGuideOnDeviceClassifierModel",
-        "Scam detection model",
-        "A small model that checks pages for scams and phishing. Removing it may weaken those warnings.",
+        "Modello anti-truffa",
+        "Un piccolo modello che controlla le pagine contro truffe e phishing. Rimuoverlo può indebolire questi avvisi.",
     ),
     (
         "optimization_guide_model_store",
-        "Small feature models",
-        "Small models individual browser features download, such as tab grouping and form filling.",
+        "Piccoli modelli per funzioni",
+        "Piccoli modelli scaricati da singole funzioni del browser, come i gruppi di schede e la compilazione dei moduli.",
     ),
     (
         "OnDeviceHeadSuggestModel",
-        "Address bar suggestions",
-        "Suggests searches as you type in the address bar.",
+        "Suggerimenti della barra degli indirizzi",
+        "Suggerisce ricerche mentre scrivi nella barra degli indirizzi.",
     ),
-    ("screen_ai", "Screen AI", "Reads text in images and PDFs, for accessibility."),
-    ("SODA", "Live Caption", "Speech recognition for Live Caption."),
+    (
+        "screen_ai",
+        "Screen AI",
+        "Legge il testo in immagini e PDF, per l'accessibilità.",
+    ),
+    (
+        "SODA",
+        "Sottotitoli in tempo reale",
+        "Riconoscimento vocale per i sottotitoli in tempo reale.",
+    ),
     (
         "SODALanguagePacks",
-        "Live Caption languages",
-        "Language packs for Live Caption.",
+        "Lingue dei sottotitoli in tempo reale",
+        "Pacchetti di lingua per i sottotitoli in tempo reale.",
     ),
 ];
 
@@ -349,7 +357,7 @@ fn profile_dirs(data: &Path) -> Vec<String> {
     v
 }
 
-/// Does this folder hold a model file (not one MacSweep knows by name)?
+/// Does this folder hold a model file (not one Alfred knows by name)?
 fn holds_model_file(dir: &Path) -> bool {
     dir.join("weights.bin").is_file() || fsutil::children(dir).iter().any(|c| c.join("weights.bin").is_file())
 }
@@ -377,7 +385,7 @@ fn breakdown(parts: &[(&str, u64)]) -> String {
         .join(" · ")
 }
 
-/// Everything one profile holds that MacSweep can list.
+/// Everything one profile holds that Alfred can list.
 fn scan_profile(data: &Path, cache: &Path, dir: &str, label: &str) -> Vec<Item> {
     let p = data.join(dir);
     let mut items = Vec::new();
@@ -394,9 +402,9 @@ fn scan_profile(data: &Path, cache: &Path, dir: &str, label: &str) -> Vec<Item> 
             }
             let (s, n) = measure(&path);
             let kind = match *j {
-                "Cache" => "pages",
-                "Code Cache" => "compiled scripts",
-                _ => "graphics",
+                "Cache" => "pagine",
+                "Code Cache" => "script compilati",
+                _ => "grafica",
             };
             cache_parts.push((kind, s));
             cache_paths.push(path);
@@ -426,7 +434,7 @@ fn scan_profile(data: &Path, cache: &Path, dir: &str, label: &str) -> Vec<Item> 
             .strip_suffix(".indexeddb.leveldb")
             .or_else(|| n.strip_suffix(".indexeddb.blob"));
         if let Some(host) = id.and_then(origin_host) {
-            parts.push((host, "databases", e));
+            parts.push((host, "database", e));
         }
     }
     for e in fsutil::children(&p.join("Service Worker/CacheStorage")) {
@@ -435,14 +443,14 @@ fn scan_profile(data: &Path, cache: &Path, dir: &str, label: &str) -> Vec<Item> 
             continue;
         }
         let owner = std::fs::read(e.join("index.txt")).ok().and_then(|b| cache_storage_owner(&b));
-        parts.push((owner.unwrap_or_default(), "offline files", e));
+        parts.push((owner.unwrap_or_default(), "file offline", e));
     }
     let fs_dir = p.join("File System");
     let owners = file_system_owners(&fs_dir);
     for e in fsutil::children(&fs_dir) {
         let n = name_of(&e);
         if n.len() == 3 && n.bytes().all(|b| b.is_ascii_digit()) {
-            parts.push((owners.get(&n).cloned().unwrap_or_default(), "files", e));
+            parts.push((owners.get(&n).cloned().unwrap_or_default(), "file", e));
         }
     }
     let measured: Vec<(String, &str, PathBuf, u64, Option<SystemTime>)> = parts
@@ -467,12 +475,15 @@ fn scan_profile(data: &Path, cache: &Path, dir: &str, label: &str) -> Vec<Item> 
         items.push(Item {
             group: Group::Site,
             title: if unknown {
-                "Websites MacSweep couldn't name".into()
+                "Siti che Alfred non sa identificare".into()
             } else {
                 host
             },
             detail: if unknown {
-                format!("{} · the browser didn't record which site owns these", breakdown(&kinds))
+                format!(
+                    "{} · il browser non ha registrato a quale sito appartengono",
+                    breakdown(&kinds)
+                )
             } else {
                 breakdown(&kinds)
             },
@@ -515,14 +526,14 @@ fn scan_browser(
             Some((_, t, w)) => (t.to_string(), w.to_string()),
             None => (
                 folder.clone(),
-                "Holds an AI model file (weights.bin) that MacSweep doesn't know by name.".into(),
+                "Contiene un file di modello IA (weights.bin) che Alfred non conosce per nome.".into(),
             ),
         };
-        let version = model_version(&e).map(|v| format!(" Version {v}.")).unwrap_or_default();
+        let version = model_version(&e).map(|v| format!(" Versione {v}.")).unwrap_or_default();
         items.push(Item {
             group: Group::Model,
             title,
-            detail: format!("{what}{version} Folder: {folder}"),
+            detail: format!("{what}{version} Cartella: {folder}"),
             profile: None,
             profile_dir: None,
             paths: vec![e],
@@ -539,7 +550,7 @@ fn scan_browser(
         let path = data.join(j);
         if path.is_dir() && !fsutil::is_symlink(&path) {
             let (s, n) = measure(&path);
-            shared.push(("graphics", s, path));
+            shared.push(("grafica", s, path));
             newest = newest.max(n);
         }
     }
@@ -547,8 +558,8 @@ fn scan_browser(
     if size > 0 {
         items.push(Item {
             group: Group::Junk,
-            title: "Graphics cache".into(),
-            detail: "Shared by all profiles".into(),
+            title: "Cache grafica".into(),
+            detail: "Condivisa da tutti i profili".into(),
             profile: None,
             profile_dir: None,
             paths: shared.into_iter().map(|(_, _, p)| p).collect(),
@@ -598,7 +609,7 @@ pub fn scan() -> Vec<Browser> {
 }
 
 /// Plain-text listing of everything the scan found, with every path, for
-/// `MacSweep --browser-report`. Reads only.
+/// `Alfred --browser-report`. Reads only.
 pub fn report(browsers: &[Browser]) -> String {
     let home = fsutil::home();
     let mut out = String::new();
@@ -612,8 +623,8 @@ pub fn report(browsers: &[Browser]) -> String {
         ));
         for g in [Group::Model, Group::Site, Group::Junk] {
             let name = match g {
-                Group::Model => "AI models",
-                Group::Site => "Website data",
+                Group::Model => "Modelli di IA",
+                Group::Site => "Dati dei siti",
                 Group::Junk => "Cache",
             };
             out.push_str(&format!("-- {name}: {}\n", fsutil::fmt_size(b.group_total(g))));
@@ -944,13 +955,13 @@ mod tests {
         let b = scan_browser("Chrome", "com.google.Chrome", None, data, cache, &[]);
         assert_eq!(b.profiles, vec!["Nihal (Default)".to_string()]);
         let titles: Vec<(Group, &str)> = b.items.iter().map(|i| (i.group, i.title.as_str())).collect();
-        assert!(titles.contains(&(Group::Model, "Scam detection model")));
+        assert!(titles.contains(&(Group::Model, "Modello anti-truffa")));
         // The empty Gemini Nano placeholder isn't listed.
         assert!(!titles.contains(&(Group::Model, "Gemini Nano")));
         assert!(titles.contains(&(Group::Site, "web.nfsmwo.com")));
         assert!(titles.contains(&(Group::Site, "poki.com")));
         assert!(titles.contains(&(Group::Junk, "Cache")));
-        assert!(titles.contains(&(Group::Junk, "Graphics cache")));
+        assert!(titles.contains(&(Group::Junk, "Cache grafica")));
         // Extensions' data is never listed.
         assert!(
             !b.items
@@ -960,7 +971,7 @@ mod tests {
         // The game's offline files and its file storage are one line.
         let game = b.items.iter().find(|i| i.title == "web.nfsmwo.com").unwrap();
         assert_eq!(game.paths.len(), 2);
-        assert!(game.detail.contains("offline files") && game.detail.contains("files"));
+        assert!(game.detail.contains("file offline") && game.detail.contains("file"));
         // Only cache starts selected.
         for i in &b.items {
             assert_eq!(i.selected, i.group == Group::Junk, "{}", i.title);

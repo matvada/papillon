@@ -15,7 +15,7 @@ labels: bug
 **Your Mac**
 - macOS version:
 - Chip (Apple Silicon / Intel):
-- MacSweep version:
+- Alfred version:
 - Full Disk Access on? (yes/no)
 
 **Screenshot** (if helpful)

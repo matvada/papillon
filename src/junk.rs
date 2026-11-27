@@ -117,24 +117,24 @@ impl Default for Junk {
         Self {
             cats: vec![
                 Category::new(
-                    "User Cache Files",
-                    "Temporary files apps rebuild on their own",
+                    "Cache utente",
+                    "File temporanei che le app ricreano da sole",
                     icon::BROOM,
                     c(0x2f, 0xb5, 0x7c),
                     &["Library/Caches"],
                     true,
                 ),
                 Category::new(
-                    "Logs",
-                    "Activity and crash logs",
+                    "Log",
+                    "Log di attività e di arresti anomali",
                     icon::FILE_TEXT,
                     c(0x3a, 0x8d, 0xde),
                     &["Library/Logs"],
                     true,
                 ),
                 Category::new(
-                    "Xcode Junk",
-                    "DerivedData, old device support, simulator caches",
+                    "Residui di Xcode",
+                    "DerivedData, vecchio supporto dispositivi, cache dei simulatori",
                     icon::CODE,
                     c(0x4f, 0x6b, 0xf0),
                     &[
@@ -145,32 +145,32 @@ impl Default for Junk {
                     true,
                 ),
                 Category::new(
-                    "Developer Caches",
-                    "npm and Gradle download caches",
+                    "Cache per sviluppatori",
+                    "Cache dei download di npm e Gradle",
                     icon::TERMINAL,
                     c(0x8a, 0x5c, 0xe6),
                     &[".npm/_cacache", ".gradle/caches"],
                     true,
                 ),
                 Category::new(
-                    "ML Model Caches",
-                    "Hugging Face & PyTorch downloads — re-downloaded when needed",
+                    "Cache dei modelli di IA",
+                    "Download di Hugging Face e PyTorch, riscaricati quando servono",
                     icon::BRAIN,
                     c(0xd9, 0x6c, 0x2b),
                     &[".cache/huggingface", ".cache/torch"],
                     false,
                 ),
                 Category::new(
-                    "Mail Attachments",
-                    "Attachments Mail saved on this Mac",
+                    "Allegati di Mail",
+                    "Allegati che Mail ha salvato su questo Mac",
                     icon::ENVELOPE,
                     c(0x2b, 0x9c, 0xc4),
                     &["Library/Containers/com.apple.mail/Data/Library/Mail Downloads"],
                     false,
                 ),
                 Category::new(
-                    "Trash",
-                    "Everything in your Trash",
+                    "Cestino",
+                    "Tutto ciò che è nel Cestino",
                     icon::TRASH,
                     c(0xe0, 0x4f, 0x5f),
                     &[".Trash"],
@@ -216,16 +216,20 @@ impl Junk {
                 .map_or(0, |c| c.items.iter().filter(|i| i.selected).count());
             let warn = (trash > 0).then(|| {
                 format!(
-                    "Includes {} in your Trash. They can't be put back after this.",
-                    theme::plural(trash, "item")
+                    "Include {} nel Cestino, che poi non si potranno ripristinare.",
+                    theme::plural(trash, "elemento")
                 )
             });
             match theme::confirm(
                 ui,
-                &format!("Delete {} ({}) for good?", theme::plural(n, "item"), fmt_size(sel)),
-                "Caches and logs are rebuilt by apps when needed. This can't be undone.",
+                &format!(
+                    "Eliminare definitivamente {} ({})?",
+                    theme::plural(n, "elemento"),
+                    fmt_size(sel)
+                ),
+                "Le app ricreano cache e log quando servono. L'operazione non si può annullare.",
                 warn.as_deref(),
-                &format!("{}  Clean {}", icon::BROOM, fmt_size(sel)),
+                &format!("{}  Pulisci {}", icon::BROOM, fmt_size(sel)),
             ) {
                 Some(true) => {
                     self.confirm = false;
@@ -236,10 +240,13 @@ impl Junk {
             }
             return;
         }
-        if theme::round_button(ui, "Clean", p, sel > 0).clicked() {
+        if theme::round_button(ui, "Pulisci", p, sel > 0).clicked() {
             self.confirm = true;
         }
-        ui.label(theme::dim(format!("{} selected · removed permanently", fmt_size(sel)), 12.5));
+        ui.label(theme::dim(
+            format!("{} selezionati · eliminati definitivamente", fmt_size(sel)),
+            12.5,
+        ));
     }
 
     pub fn start_scan(&mut self, ctx: &egui::Context) {
@@ -325,11 +332,11 @@ impl Junk {
 
         if self.is_busy() {
             let title = if self.is_scanning() {
-                "Looking for junk…"
+                "Cerco i file inutili…"
             } else {
-                "Cleaning up…"
+                "Sto facendo pulizia…"
             };
-            busy_screen(ui, p, icon::BROOM, title, "This only takes a moment.");
+            busy_screen(ui, p, icon::BROOM, title, "Ci vuole solo un momento.");
             return;
         }
 
@@ -339,30 +346,25 @@ impl Junk {
                     ui.add_space(ui.available_height() * 0.10);
                     theme::hero(ui, icon::BROOM, p, 150.0, false, None);
                     ui.add_space(10.0);
-                    ui.label(theme::bold("System Junk", 30.0));
+                    ui.label(theme::bold("File inutili", 30.0));
                     ui.label(theme::dim(
-                        "Clean caches, logs, build leftovers and the Trash\nto free up space and keep your Mac tidy.",
+                        "Elimina cache, log, residui di compilazione e Cestino\nper liberare spazio e tenere in ordine il Mac.",
                         15.0,
                     ));
                     ui.add_space(22.0);
-                    if theme::round_button(ui, "Scan", p, true).clicked() {
+                    if theme::round_button(ui, "Scansiona", p, true).clicked() {
                         self.start_scan(&ctx);
                     }
                 });
             }
             Stage::Done(freed, failed) => {
                 let note = if failed > 0 {
-                    format!(
-                        "{} {} in use or protected and {} skipped.",
-                        theme::plural(failed, "item"),
-                        if failed == 1 { "was" } else { "were" },
-                        if failed == 1 { "was" } else { "were" }
-                    )
+                    format!("Saltati perché in uso o protetti: {}.", theme::plural(failed, "elemento"))
                 } else {
-                    "Your Mac is a little lighter now.".into()
+                    "Ora il tuo Mac è un po' più leggero.".into()
                 };
                 // Back to the (now smaller) list; "Scan again" is there if wanted.
-                if done_screen(ui, p, &format!("{} cleaned", fmt_size(freed)), &note) {
+                if done_screen(ui, p, &format!("{} ripuliti", fmt_size(freed)), &note) {
                     self.stage = Stage::Results;
                 }
             }
@@ -375,11 +377,11 @@ impl Junk {
             theme::icon_tile(ui, icon::BROOM, p.accent, 46.0);
             ui.vertical(|ui| {
                 ui.label(theme::bold(fmt_size(self.total_found()), 28.0));
-                ui.label(theme::dim("of junk found on your Mac", 13.5));
+                ui.label(theme::dim("di file inutili trovati sul Mac", 13.5));
                 ui.label(
                     theme::dim(
                         format!(
-                            "{}  Browser profiles, passwords, email and app data are never touched",
+                            "{}  Profili dei browser, password, email e dati delle app non vengono mai toccati",
                             icon::LOCK_SIMPLE
                         ),
                         12.0,
@@ -393,7 +395,7 @@ impl Junk {
                     ui.add_space(11.0);
                     if theme::pill(
                         ui,
-                        format!("{}  Scan again", icon::ARROW_CLOCKWISE),
+                        format!("{}  Scansiona di nuovo", icon::ARROW_CLOCKWISE),
                         Color32::from_white_alpha(35),
                     )
                     .clicked()
@@ -436,9 +438,9 @@ impl Junk {
                                 ui.add_space(9.0);
                                 ui.label(theme::semi(c.name, 14.0));
                                 let sub = if c.items.is_empty() {
-                                    "Nothing to clean".to_string()
+                                    "Niente da pulire".to_string()
                                 } else {
-                                    theme::plural(c.items.len(), "item")
+                                    theme::plural(c.items.len(), "elemento")
                                 };
                                 ui.label(theme::dim(sub, 11.5));
                             });
@@ -471,14 +473,14 @@ impl Junk {
                 });
             });
             ui.label(theme::dim(
-                format!("{} of {} selected", fmt_size(c.selected_total()), fmt_size(c.total())),
+                format!("{} selezionati su {}", fmt_size(c.selected_total()), fmt_size(c.total())),
                 12.5,
             ));
             if c.items.iter().any(|i| i.in_use) {
                 ui.label(
                     theme::dim(
                         format!(
-                            "{}  Items marked \"In use\" belong to apps that are open now and are left unticked. Quit the app first to clean them safely.",
+                            "{}  Gli elementi segnati \"In uso\" appartengono ad app aperte e restano deselezionati. Chiudi prima l'app per pulirli senza rischi.",
                             icon::WARNING
                         ),
                         12.0,
@@ -491,7 +493,7 @@ impl Junk {
                 theme::centered(ui, |ui| {
                     ui.add_space(60.0);
                     ui.label(theme::ic(icon::CHECK_CIRCLE, 44.0));
-                    ui.label(theme::dim("All clean here.", 14.0));
+                    ui.label(theme::dim("Qui è tutto pulito.", 14.0));
                 });
                 return;
             }
@@ -514,7 +516,7 @@ impl Junk {
                                 ui.add_space(6.0);
                                 ui.label(theme::dim(fmt_size(it.size), 13.0));
                                 if it.in_use {
-                                    theme::badge(ui, "In use", theme::WARN);
+                                    theme::badge(ui, "In uso", theme::WARN);
                                 }
                                 ui.with_layout(Layout::left_to_right(egui::Align::Center), |ui| {
                                     let resp = ui.add(
@@ -522,7 +524,7 @@ impl Junk {
                                             .truncate()
                                             .sense(egui::Sense::click()),
                                     );
-                                    if resp.on_hover_text("Click to reveal in Finder").clicked() {
+                                    if resp.on_hover_text("Clic per mostrarlo nel Finder").clicked() {
                                         fsutil::reveal(&it.path);
                                     }
                                 });
@@ -558,7 +560,7 @@ pub fn done_screen(ui: &mut Ui, p: Palette, title: &str, sub: &str) -> bool {
         ui.label(theme::bold(title, 32.0));
         ui.label(theme::dim(sub, 15.0));
         ui.add_space(22.0);
-        clicked = theme::round_button(ui, "Done", p, true).clicked();
+        clicked = theme::round_button(ui, "Fatto", p, true).clicked();
     });
     clicked
 }

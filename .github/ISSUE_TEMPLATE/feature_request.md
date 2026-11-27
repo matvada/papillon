@@ -1,10 +1,10 @@
 ---
 name: Feature request
-about: Suggest an idea for MacSweep
+about: Suggest an idea for Alfred
 labels: enhancement
 ---
 
-**What would you like MacSweep to do?**
+**What would you like Alfred to do?**
 
 **Why is it useful?**
 

@@ -43,21 +43,35 @@ impl Pane {
         Pane::Agents,
         Pane::Health,
     ];
+    /// Section names the menu-bar dashboard can ask for.
+    fn from_key(key: &str) -> Option<Pane> {
+        Some(match key.trim() {
+            "smart" => Pane::Smart,
+            "junk" => Pane::Junk,
+            "large" => Pane::Large,
+            "dupes" => Pane::Dupes,
+            "apps" => Pane::Apps,
+            "browsers" => Pane::Browsers,
+            "agents" => Pane::Agents,
+            "health" => Pane::Health,
+            _ => return None,
+        })
+    }
     fn title(self) -> &'static str {
         match self {
-            Pane::Smart => "Smart Scan",
-            Pane::Junk => "System Junk",
-            Pane::Large => "Large & Old Files",
-            Pane::Dupes => "Duplicates",
-            Pane::Apps => "Uninstaller",
-            Pane::Browsers => "Browser Cleanup",
-            Pane::Agents => "Launch Agents",
-            Pane::Health => "Mac Health",
+            Pane::Smart => "Scansione rapida",
+            Pane::Junk => "File inutili",
+            Pane::Large => "File grandi e vecchi",
+            Pane::Dupes => "Duplicati",
+            Pane::Apps => "Disinstallazione",
+            Pane::Browsers => "Pulizia browser",
+            Pane::Agents => "Avvio automatico",
+            Pane::Health => "Salute del Mac",
         }
     }
     fn glyph(self) -> &'static str {
         match self {
-            Pane::Smart => icon::SPARKLE,
+            Pane::Smart => icon::BOWTIE,
             Pane::Junk => icon::BROOM,
             Pane::Large => icon::FOLDER,
             Pane::Dupes => icon::COPY,
@@ -158,12 +172,11 @@ impl Sys {
             self.disk = fsutil::disk_info();
             let msg = if failed > 0 {
                 format!(
-                    "{} couldn't be deleted. {} may be in use; try again after quitting apps.",
-                    theme::plural(failed, "item"),
-                    if failed == 1 { "It" } else { "They" }
+                    "Non è stato possibile eliminare: {}. Forse è in uso: chiudi le app e riprova.",
+                    theme::plural(failed, "elemento")
                 )
             } else {
-                format!("Emptied · {} freed", fsutil::fmt_size(freed))
+                format!("Cestino svuotato · {} liberati", fsutil::fmt_size(freed))
             };
             self.empty_note = Some((msg, now + if failed > 0 { 12.0 } else { 5.0 }));
         }
@@ -196,15 +209,17 @@ struct App {
     agents: agents::Agents,
     health: health_ui::HealthPane,
     sys: Sys,
-    /// Asking GitHub whether a newer MacSweep exists (once, at launch).
+    /// Asking GitHub whether a newer Alfred exists (once, at launch).
     update_job: Option<Job<Option<update::Release>>>,
     new_release: Option<update::Release>,
+    /// When the dashboard's "open this section" file was last looked for.
+    pane_check: f64,
 }
 
 impl App {
     fn new(cc: &eframe::CreationContext<'_>) -> Self {
         theme::setup(&cc.egui_ctx);
-        // If MacSweep was moved or updated, keep the monitor pointing at this copy.
+        // If Alfred was moved or updated, keep the monitor pointing at this copy.
         std::thread::spawn(monitor::repair_on_launch);
         Self {
             failure: None,
@@ -221,6 +236,24 @@ impl App {
             sys: Sys::new(),
             update_job: Some(Job::spawn(&cc.egui_ctx, |_, _| update::check())),
             new_release: None,
+            pane_check: -10.0,
+        }
+    }
+
+    /// The menu-bar dashboard asks for a section by leaving its name in a
+    /// small file, then opening Alfred. Looked for at most once a second,
+    /// and only when Alfred is drawing anyway (opening it makes it draw).
+    fn take_pane_request(&mut self, now: f64) {
+        if now - self.pane_check < 1.0 {
+            return;
+        }
+        self.pane_check = now;
+        let path = fsutil::home().join(shared::OPEN_PANE);
+        if let Ok(key) = std::fs::read_to_string(&path) {
+            let _ = std::fs::remove_file(&path);
+            if let Some(pane) = Pane::from_key(&key) {
+                self.go(pane, now);
+            }
         }
     }
 
@@ -256,7 +289,9 @@ impl App {
             .show(ui, |ui| {
                 ui.horizontal(|ui| {
                     ui.add_space(6.0);
-                    ui.label(theme::bold("MacSweep", 20.0));
+                    let (mark, _) = ui.allocate_exact_size(vec2(26.0, 20.0), Sense::hover());
+                    theme::bowtie(ui.painter(), mark.center(), 24.0, theme::SMART.accent);
+                    ui.label(theme::bold("Alfred", 20.0));
                 });
                 ui.add_space(14.0);
                 for pane in Pane::ALL {
@@ -272,13 +307,7 @@ impl App {
                         8,
                         pane.palette().accent.gamma_multiply(if selected { 1.0 } else { 0.75 }),
                     );
-                    painter.text(
-                        tile.center(),
-                        Align2::CENTER_CENTER,
-                        pane.glyph(),
-                        egui::FontId::proportional(16.0),
-                        Color32::WHITE,
-                    );
+                    theme::glyph(painter, tile.center(), pane.glyph(), 16.0, Color32::WHITE);
                     painter.text(
                         egui::pos2(tile.right() + 12.0, rect.center().y),
                         Align2::LEFT_CENTER,
@@ -304,17 +333,17 @@ impl App {
                         .show(ui, |ui| {
                             ui.set_width(ui.available_width());
                             ui.vertical(|ui| {
-                            ui.label(theme::semi(format!("{}  Full Disk Access is off", icon::LOCK_SIMPLE), 12.5));
+                            ui.label(theme::semi(format!("{}  Accesso completo al disco disattivato", icon::LOCK_SIMPLE), 12.5));
                             if fsutil::app_bundle().is_none() {
-                                ui.label(theme::dim("You're running from Terminal. Open MacSweep.app from Applications instead.", 11.0));
+                                ui.label(theme::dim("Lo stai avviando dal Terminale. Apri invece Alfred.app da Applicazioni.", 11.0));
                             } else {
-                                ui.label(theme::dim("Turn it on, then relaunch. After a rebuild, remove MacSweep from the list and add it again.", 11.0));
+                                ui.label(theme::dim("Attivalo e riavvia l'app. Dopo una nuova build, togli Alfred dall'elenco e aggiungilo di nuovo.", 11.0));
                             }
                             ui.horizontal(|ui| {
-                                if ui.link(theme::text("Open Settings", 12.0)).clicked() {
+                                if ui.link(theme::text("Apri Impostazioni", 12.0)).clicked() {
                                     fsutil::open_fda_settings();
                                 }
-                                if fsutil::app_bundle().is_some() && ui.link(theme::text("Relaunch", 12.0)).clicked() {
+                                if fsutil::app_bundle().is_some() && ui.link(theme::text("Riavvia", 12.0)).clicked() {
                                     fsutil::relaunch();
                                 }
                             });
@@ -334,14 +363,14 @@ impl App {
                         .show(ui, |ui| {
                             ui.set_width(ui.available_width());
                             ui.label(theme::semi(
-                                format!("{}  MacSweep {} is available", icon::ARROW_CIRCLE_UP, r.version),
+                                format!("{}  È disponibile Alfred {}", icon::ARROW_CIRCLE_UP, r.version),
                                 12.5,
                             ));
                             ui.label(theme::dim(
-                                format!("You have {}. See what's new and download it.", env!("CARGO_PKG_VERSION")),
+                                format!("Hai la versione {}. Guarda le novità e scaricala.", env!("CARGO_PKG_VERSION")),
                                 11.0,
                             ));
-                            if ui.link(theme::text("Open the release page", 12.0)).clicked() {
+                            if ui.link(theme::text("Apri la pagina della versione", 12.0)).clicked() {
                                 fsutil::open(&r.url);
                             }
                         });
@@ -356,7 +385,7 @@ impl App {
                         let frac = used as f32 / total.max(1) as f32;
                         let color = if frac > 0.9 { theme::DANGER } else { Color32::WHITE };
                         ui.label(theme::dim(
-                            format!("{} free of {}", fsutil::fmt_size(free), fsutil::fmt_size(total)),
+                            format!("{} liberi su {}", fsutil::fmt_size(free), fsutil::fmt_size(total)),
                             11.5,
                         ));
                         theme::usage_bar(ui, frac, color, 6.0);
@@ -380,9 +409,9 @@ impl App {
                 ui.horizontal(|ui| {
                     ui.label(theme::ic(icon::TRASH, 16.0));
                     ui.vertical(|ui| {
-                        ui.label(theme::semi("Trash", 13.0));
+                        ui.label(theme::semi("Cestino", 13.0));
                         let size = match (self.sys.trash, self.sys.fda) {
-                            (_, false) => "needs access".to_string(),
+                            (_, false) => "serve l'accesso".to_string(),
                             (Some(s), _) => fsutil::fmt_size(s),
                             (None, _) => "…".to_string(),
                         };
@@ -396,9 +425,9 @@ impl App {
                         let has = self.sys.trash.unwrap_or(0) > 0;
                         let confirming = now < self.sys.confirm_empty_until;
                         let (label, fill) = if confirming {
-                            ("Sure?", theme::DANGER)
+                            ("Sicuro?", theme::DANGER)
                         } else {
-                            ("Empty", Color32::from_white_alpha(40))
+                            ("Svuota", Color32::from_white_alpha(40))
                         };
                         if ui
                             .add_enabled(has, egui::Button::new(theme::semi(label, 12.0)).fill(fill).corner_radius(12))
@@ -428,16 +457,16 @@ impl App {
         self.junk.poll(&ctx);
         if self.junk.is_busy() {
             let title = if self.junk.is_scanning() {
-                "Scanning your Mac…"
+                "Sto esaminando il tuo Mac…"
             } else {
-                "Cleaning up…"
+                "Sto facendo pulizia…"
             };
             junk::busy_screen(
                 ui,
                 p,
-                icon::SPARKLE,
+                icon::BOWTIE,
                 title,
-                "Looking through caches, logs, build data and the Trash.",
+                "Controllo cache, log, dati di compilazione e Cestino.",
             );
             return;
         }
@@ -447,8 +476,8 @@ impl App {
                 if junk::done_screen(
                     ui,
                     p,
-                    &format!("{} cleaned", fsutil::fmt_size(freed)),
-                    &format!("You now have {free} available."),
+                    &format!("{} ripuliti", fsutil::fmt_size(freed)),
+                    &format!("Ora hai {free} disponibili."),
                 ) {
                     self.junk.stage = junk::Stage::Results;
                 }
@@ -456,9 +485,9 @@ impl App {
             junk::Stage::Results => {
                 theme::centered(ui, |ui| {
                     ui.add_space(ui.available_height() * 0.04);
-                    theme::hero(ui, icon::SPARKLE, p, 120.0, false, None);
+                    theme::hero(ui, icon::BOWTIE, p, 120.0, false, None);
                     ui.label(theme::bold(fsutil::fmt_size(self.junk.total_found()), 40.0));
-                    ui.label(theme::dim("of junk can be cleaned", 15.0));
+                    ui.label(theme::dim("di file inutili da eliminare", 15.0));
                     ui.add_space(14.0);
                 });
                 // Category summary tiles
@@ -494,7 +523,7 @@ impl App {
                     ui.add_space(12.0);
                     self.junk.clean_bar(ui, p, &ctx);
                     ui.add_space(4.0);
-                    if theme::mini_button(ui, "Review details", "See every item and choose what to clean").clicked() {
+                    if theme::mini_button(ui, "Vedi i dettagli", "Guarda ogni elemento e scegli cosa pulire").clicked() {
                         self.go(Pane::Junk, now);
                     }
                 });
@@ -502,10 +531,13 @@ impl App {
             junk::Stage::Intro => {
                 theme::centered(ui, |ui| {
                     ui.add_space(ui.available_height() * 0.08);
-                    theme::hero(ui, icon::SPARKLE, p, 160.0, false, None);
+                    theme::hero(ui, icon::BOWTIE, p, 160.0, false, None);
                     ui.add_space(8.0);
-                    ui.label(theme::bold("Welcome to MacSweep", 32.0));
-                    ui.label(theme::dim("Run a Smart Scan to find junk you can safely remove.", 15.0));
+                    ui.label(theme::bold("Buongiorno, sono Alfred", 32.0));
+                    ui.label(theme::dim(
+                        "Avvia una scansione rapida: trovo io ciò che si può eliminare senza rischi.",
+                        15.0,
+                    ));
                     ui.add_space(18.0);
                 });
                 // Quick stats
@@ -518,23 +550,23 @@ impl App {
                         .space()
                         .map(|(t, f)| (fsutil::fmt_size(f), (t - f) as f32 / t.max(1) as f32))
                         .unwrap_or(("—".into(), 0.0));
-                    stat(ui, w, icon::HARD_DRIVE, theme::APPS.accent, &free, "available", Some(frac));
+                    stat(ui, w, icon::HARD_DRIVE, theme::APPS.accent, &free, "disponibili", Some(frac));
                     let trash = self.sys.trash.map(fsutil::fmt_size).unwrap_or_else(|| "—".into());
-                    stat(ui, w, icon::TRASH, theme::DANGER, &trash, "in the Trash", None);
-                    let access = if self.sys.fda { "On" } else { "Off" };
+                    stat(ui, w, icon::TRASH, theme::DANGER, &trash, "nel Cestino", None);
+                    let access = if self.sys.fda { "Attivo" } else { "Disattivo" };
                     stat(
                         ui,
                         w,
                         icon::LOCK_SIMPLE,
                         if self.sys.fda { theme::JUNK.accent } else { theme::WARN },
                         access,
-                        "Full Disk Access",
+                        "Accesso completo al disco",
                         None,
                     );
                 });
                 theme::centered(ui, |ui| {
                     ui.add_space(22.0);
-                    if theme::round_button(ui, "Scan", p, true).clicked() {
+                    if theme::round_button(ui, "Scansiona", p, true).clicked() {
                         self.junk.start_scan(&ctx);
                     }
                 });
@@ -565,6 +597,7 @@ impl eframe::App for App {
         let ctx = ui.ctx().clone();
         let now = ctx.input(|i| i.time);
         self.sys.tick(&ctx);
+        self.take_pane_request(now);
 
         let p = self.current_palette(now);
         if now - self.switched_at < 0.5 {
@@ -600,17 +633,17 @@ impl eframe::App for App {
                     ui.horizontal(|ui| {
                         ui.label(theme::semi(
                             format!(
-                                "{}  Something went wrong and that task stopped. Nothing else was changed. ({msg})",
+                                "{}  Qualcosa è andato storto e l'operazione si è interrotta. Non è stato modificato nient'altro. ({msg})",
                                 icon::WARNING
                             ),
                             12.5,
                         ));
                         ui.with_layout(Layout::right_to_left(egui::Align::Center), |ui| {
-                            if ui.link(theme::text("Dismiss", 12.5)).clicked() {
+                            if ui.link(theme::text("Chiudi", 12.5)).clicked() {
                                 self.failure = None;
                             }
-                            if ui.link(theme::text("Report", 12.5)).clicked() {
-                                fsutil::open("https://github.com/nihal4/macsweep/issues/new");
+                            if ui.link(theme::text("Segnala", 12.5)).clicked() {
+                                fsutil::open("https://github.com/matvada/alfred/issues/new");
                             }
                         });
                     });
@@ -632,9 +665,9 @@ impl eframe::App for App {
 }
 
 fn main() -> eframe::Result {
-    // `MacSweep --health-report` prints the Mac Health values and exits.
+    // `Alfred --health-report` prints the Mac Health values and exits.
     // scripts/validate-health.sh compares them with Apple's own tools.
-    // `MacSweep --browser-report` lists what Browser Cleanup finds, with paths.
+    // `Alfred --browser-report` lists what Browser Cleanup finds, with paths.
     if std::env::args().any(|a| a == "--browser-report") {
         println!("{}", browsers::report(&browsers::scan()));
         return Ok(());
@@ -646,7 +679,7 @@ fn main() -> eframe::Result {
 
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
-            .with_title("MacSweep")
+            .with_title("Alfred")
             .with_inner_size([1180.0, 760.0])
             .with_min_inner_size([980.0, 640.0])
             .with_fullsize_content_view(true)
@@ -654,5 +687,5 @@ fn main() -> eframe::Result {
             .with_title_shown(false),
         ..Default::default()
     };
-    eframe::run_native("MacSweep", options, Box::new(|cc| Ok(Box::new(App::new(cc)))))
+    eframe::run_native("Alfred", options, Box::new(|cc| Ok(Box::new(App::new(cc)))))
 }

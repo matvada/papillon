@@ -38,7 +38,7 @@ impl<T: Send + 'static> Job<T> {
                         .downcast_ref::<&str>()
                         .map(|s| s.to_string())
                         .or_else(|| e.downcast_ref::<String>().cloned())
-                        .unwrap_or_else(|| "unknown error".into());
+                        .unwrap_or_else(|| "errore sconosciuto".into());
                     if let Ok(mut f) = FAILED.lock() {
                         *f = Some(why);
                     }

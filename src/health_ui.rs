@@ -39,7 +39,7 @@ fn line(ui: &mut Ui, label: &str, value: String, hint: &str) {
 use crate::shared::fmt_mem;
 
 fn na() -> String {
-    "Not available".into()
+    "Non disponibile".into()
 }
 
 fn grid(ui: &mut Ui, id: &str, add: impl FnOnce(&mut Ui)) {
@@ -80,14 +80,14 @@ impl HealthPane {
         ui.horizontal(|ui| {
             theme::icon_tile(ui, icon::HEART, p.accent, 46.0);
             ui.vertical(|ui| {
-                ui.label(theme::bold("Mac Health", 28.0));
-                ui.label(theme::dim("Battery, storage and system, straight from macOS", 13.5));
+                ui.label(theme::bold("Salute del Mac", 28.0));
+                ui.label(theme::dim("Batteria, archiviazione e sistema, direttamente da macOS", 13.5));
             });
             ui.with_layout(Layout::right_to_left(egui::Align::Center), |ui| {
                 let label = if self.load.is_some() {
-                    "Reading…".to_string()
+                    "Lettura…".to_string()
                 } else {
-                    format!("{}  Refresh", icon::ARROW_CLOCKWISE)
+                    format!("{}  Aggiorna", icon::ARROW_CLOCKWISE)
                 };
                 if theme::pill(ui, label, Color32::from_white_alpha(35)).clicked() {
                     self.reload(&ctx);
@@ -103,7 +103,7 @@ impl HealthPane {
                         ui.set_width(ui.available_width());
                         ui.horizontal(|ui| {
                             ui.spinner();
-                            ui.label(theme::dim("Reading battery, storage and system information…", 13.0));
+                            ui.label(theme::dim("Leggo le informazioni su batteria, archiviazione e sistema…", 13.0));
                         });
                     });
                 }
@@ -132,8 +132,8 @@ impl HealthPane {
             let Some(b) = &h.battery else {
                 ui.horizontal(|ui| {
                     theme::icon_tile(ui, icon::BATTERY, Color32::from_white_alpha(90), 34.0);
-                    ui.label(theme::semi("Battery", 15.0));
-                    ui.label(theme::dim("This Mac has no battery.", 13.0));
+                    ui.label(theme::semi("Batteria", 15.0));
+                    ui.label(theme::dim("Questo Mac non ha una batteria.", 13.0));
                 });
                 return;
             };
@@ -141,14 +141,17 @@ impl HealthPane {
                 let glyph = if b.charging { icon::BATTERY_CHARGING } else { icon::BATTERY };
                 theme::icon_tile(ui, glyph, theme::GOOD, 34.0);
                 ui.vertical(|ui| {
-                    ui.label(theme::semi("Battery", 15.0));
-                    ui.label(theme::dim("Health as Apple reports it in System Settings › Battery", 12.0));
+                    ui.label(theme::semi("Batteria", 15.0));
+                    ui.label(theme::dim(
+                        "Lo stato come lo riporta Apple in Impostazioni di Sistema › Batteria",
+                        12.0,
+                    ));
                 });
                 ui.with_layout(Layout::right_to_left(egui::Align::Center), |ui| {
                     if let Some(c) = &b.condition {
                         let color = if c == "Normal" { theme::GOOD } else { theme::WARN };
-                        theme::badge(ui, c, color);
-                        ui.label(theme::dim("Condition", 12.0));
+                        theme::badge(ui, status_it(c), color);
+                        ui.label(theme::dim("Condizione", 12.0));
                     }
                 });
             });
@@ -157,8 +160,8 @@ impl HealthPane {
                 ui.label(theme::bold(b.max_capacity_pct.map_or("—".into(), |v| format!("{v}%")), 34.0));
                 ui.vertical(|ui| {
                     ui.add_space(6.0);
-                    ui.label(theme::text("Maximum capacity", 13.0));
-                    ui.label(theme::dim("compared with when it was new", 11.5));
+                    ui.label(theme::text("Capacità massima", 13.0));
+                    ui.label(theme::dim("rispetto a quando era nuova", 11.5));
                 });
             });
             if let Some(v) = b.max_capacity_pct {
@@ -167,44 +170,44 @@ impl HealthPane {
             ui.add_space(8.0);
             grid(ui, "battery_grid", |ui| {
                 let cycles = match (b.cycles, b.design_cycles) {
-                    (Some(c), Some(d)) => format!("{c} of {} it's designed for", grouped(d.into())),
+                    (Some(c), Some(d)) => format!("{c} su {} previsti dal progetto", grouped(d.into())),
                     (Some(c), None) => c.to_string(),
                     _ => na(),
                 };
                 line(
                     ui,
-                    "Charge cycles",
+                    "Cicli di carica",
                     cycles,
-                    "Cycle count from System Information; design cycles from the battery itself.",
+                    "Numero di cicli da Informazioni di sistema; cicli di progetto dalla batteria stessa.",
                 );
                 let state = match (b.charge_pct, b.charging, b.plugged_in) {
-                    (Some(c), true, _) => format!("{c}% · charging"),
-                    (Some(c), false, true) => format!("{c}% · plugged in, not charging"),
-                    (Some(c), false, false) => format!("{c}% · on battery"),
+                    (Some(c), true, _) => format!("{c}% · in carica"),
+                    (Some(c), false, true) => format!("{c}% · collegato, non in carica"),
+                    (Some(c), false, false) => format!("{c}% · a batteria"),
                     _ => na(),
                 };
-                line(ui, "Charge now", state, "From the battery (I/O Registry).");
+                line(ui, "Carica attuale", state, "Dalla batteria (I/O Registry).");
                 let mah = |v: Option<u32>| v.map_or_else(na, |v| format!("{} mAh", grouped(v.into())));
                 line(
                     ui,
-                    "Design capacity",
+                    "Capacità di progetto",
                     mah(b.design_mah),
-                    "DesignCapacity, as reported by the battery.",
+                    "DesignCapacity, come riportata dalla batteria.",
                 );
                 line(
                     ui,
-                    "Full-charge capacity",
+                    "Capacità a carica completa",
                     match (b.nominal_mah, b.raw_max_mah) {
-                        (Some(n), Some(r)) => format!("{} mAh (raw reading {} mAh)", grouped(n.into()), grouped(r.into())),
+                        (Some(n), Some(r)) => format!("{} mAh (lettura grezza {} mAh)", grouped(n.into()), grouped(r.into())),
                         (Some(n), None) => format!("{} mAh", grouped(n.into())),
                         _ => na(),
                     },
-                    "NominalChargeCapacity and AppleRawMaxCapacity, as reported by the battery.",
+                    "NominalChargeCapacity e AppleRawMaxCapacity, come riportate dalla batteria.",
                 );
             });
             ui.add_space(4.0);
             ui.label(theme::dim(
-                "Maximum capacity is Apple's own figure. Apple calculates it its own way, so it won't exactly equal the mAh ratio above.",
+                "La capacità massima è il dato di Apple, calcolato a modo suo: per questo non coincide esattamente con il rapporto in mAh qui sopra.",
                 11.5,
             ));
         });
@@ -217,27 +220,27 @@ impl HealthPane {
             ui.horizontal(|ui| {
                 theme::icon_tile(ui, icon::HARD_DRIVE, Color32::from_rgb(0x5a, 0xa8, 0xff), 34.0);
                 ui.vertical(|ui| {
-                    ui.label(theme::semi("Storage", 15.0));
+                    ui.label(theme::semi("Archiviazione", 15.0));
                     let sub = match (&d.model, d.capacity_bytes) {
                         (Some(m), Some(c)) => format!("{m} · {} GB", c / 1_000_000_000),
                         (Some(m), None) => m.clone(),
-                        _ => "Internal drive".into(),
+                        _ => "Disco interno".into(),
                     };
                     ui.label(theme::dim(sub, 12.0));
                 });
                 ui.with_layout(Layout::right_to_left(egui::Align::Center), |ui| {
                     if let Some(st) = &d.smart_status {
                         let color = if st == "Verified" { theme::GOOD } else { theme::DANGER };
-                        theme::badge(ui, st, color);
-                        ui.label(theme::dim("macOS health check", 12.0))
-                            .on_hover_text("S.M.A.R.T. status from System Information: Verified or Failing.");
+                        theme::badge(ui, status_it(st), color);
+                        ui.label(theme::dim("Controllo di macOS", 12.0))
+                            .on_hover_text("Stato S.M.A.R.T. da Informazioni di sistema: Verificato o Guasto.");
                     }
                 });
             });
             ui.add_space(8.0);
             let Some(s) = &d.smart else {
                 ui.label(theme::dim(
-                    "Detailed readings aren't available for this drive. macOS's own health check is shown above.",
+                    "Per questo disco non ci sono letture dettagliate. Qui sopra trovi il controllo di macOS.",
                     12.5,
                 ));
                 return;
@@ -246,7 +249,7 @@ impl HealthPane {
                 ui.label(
                     theme::text(
                         format!(
-                            "{}  The drive reports a critical warning (code {:#04x}). Back up your data.",
+                            "{}  Il disco segnala un avviso critico (codice {:#04x}). Fai un backup dei tuoi dati.",
                             icon::WARNING,
                             s.critical_warning
                         ),
@@ -260,9 +263,9 @@ impl HealthPane {
                 ui.label(theme::bold(format!("{}%", s.percentage_used), 34.0));
                 ui.vertical(|ui| {
                     ui.add_space(6.0);
-                    ui.label(theme::text("of its rated lifespan used", 13.0));
+                    ui.label(theme::text("della vita utile dichiarata già usata", 13.0));
                     ui.label(theme::dim(
-                        "SSDs wear with writing; 100% is the maker's rating, not a failure point",
+                        "Gli SSD si consumano scrivendo; 100% è la stima del produttore, non il punto di rottura",
                         11.5,
                     ));
                 });
@@ -276,26 +279,31 @@ impl HealthPane {
             };
             theme::usage_bar(ui, (s.percentage_used.min(100)) as f32 / 100.0, color, 6.0);
             ui.add_space(8.0);
-            let src = "From the drive's NVMe health log (the same data smartctl shows).";
+            let src = "Dal registro NVMe del disco (gli stessi dati di smartctl).";
             grid(ui, "disk_grid", |ui| {
-                line(ui, "Spare blocks left", format!("{}%", s.available_spare), src);
-                line(ui, "Data written", health::fmt_bytes(s.data_written_bytes), src);
-                line(ui, "Data read", health::fmt_bytes(s.data_read_bytes), src);
+                line(ui, "Blocchi di riserva rimasti", format!("{}%", s.available_spare), src);
                 line(
                     ui,
-                    "Powered on",
+                    "Dati scritti",
+                    health::fmt_bytes(s.data_written_bytes).replace('.', ","),
+                    src,
+                );
+                line(ui, "Dati letti", health::fmt_bytes(s.data_read_bytes).replace('.', ","), src);
+                line(
+                    ui,
+                    "Ore di accensione",
                     format!(
-                        "{} hours ({} days)",
+                        "{} ore ({} giorni)",
                         grouped(s.power_on_hours),
                         grouped(s.power_on_hours / 24)
                     ),
                     src,
                 );
-                line(ui, "Power cycles", grouped(s.power_cycles), src);
-                line(ui, "Unexpected power losses", grouped(s.unsafe_shutdowns), src);
-                line(ui, "Data integrity errors", grouped(s.media_errors), src);
-                line(ui, "Error log entries", grouped(s.error_log_entries), src);
-                line(ui, "Temperature", format!("{} °C", s.temperature_c), src);
+                line(ui, "Cicli di accensione", grouped(s.power_cycles), src);
+                line(ui, "Spegnimenti improvvisi", grouped(s.unsafe_shutdowns), src);
+                line(ui, "Errori di integrità dei dati", grouped(s.media_errors), src);
+                line(ui, "Voci nel registro errori", grouped(s.error_log_entries), src);
+                line(ui, "Temperatura", format!("{} °C", s.temperature_c), src);
             });
         });
     }
@@ -306,17 +314,17 @@ impl HealthPane {
             ui.set_width(ui.available_width());
             ui.horizontal(|ui| {
                 theme::icon_tile(ui, icon::CPU, Color32::from_rgb(0x96, 0x82, 0xff), 34.0);
-                ui.label(theme::semi("System", 15.0));
-                ui.label(theme::dim("· memory and temperature state update live", 12.0));
+                ui.label(theme::semi("Sistema", 15.0));
+                ui.label(theme::dim("· memoria e stato termico si aggiornano in tempo reale", 12.0));
             });
             ui.add_space(8.0);
             grid(ui, "system_grid", |ui| {
-                let src = "From macOS (sysctl and Foundation).";
-                line(ui, "Model", s.model_id.clone().unwrap_or_else(na), src);
+                let src = "Da macOS (sysctl e Foundation).";
+                line(ui, "Modello", s.model_id.clone().unwrap_or_else(na), src);
                 line(ui, "Chip", s.chip.clone().unwrap_or_else(na), src);
                 line(
                     ui,
-                    "Memory",
+                    "Memoria",
                     s.memory_bytes.map_or_else(na, |m| format!("{} GB", m / 1_073_741_824)),
                     src,
                 );
@@ -326,32 +334,55 @@ impl HealthPane {
                     _ => na(),
                 };
                 line(ui, "macOS", os, src);
-                line(ui, "Up since restart", s.uptime_secs.map_or_else(na, health::fmt_uptime), src);
                 line(
                     ui,
-                    "Temperature state",
+                    "Acceso dall'ultimo riavvio",
+                    s.uptime_secs.map_or_else(na, health::fmt_uptime),
+                    src,
+                );
+                line(
+                    ui,
+                    "Stato termico",
                     s.thermal.map_or_else(na, |t| t.label().to_string()),
-                    "macOS's thermal state: whether it's slowing the Mac down to cool it.",
+                    "Lo stato termico di macOS: indica se sta rallentando il Mac per raffreddarlo.",
                 );
                 let mem = match (s.ram_used, s.memory_bytes, s.pressure) {
                     (Some(u), Some(t), Some(p)) => {
-                        format!("{} of {} used · pressure {p}", fmt_mem(u), fmt_mem(t))
+                        format!("{} su {} usati · pressione {p}", fmt_mem(u), fmt_mem(t))
                     }
                     _ => na(),
                 };
                 line(
                     ui,
-                    "Memory in use",
+                    "Memoria in uso",
                     mem,
-                    "Activity Monitor's Memory Used: all memory minus free memory and cached files macOS can drop instantly.",
+                    "La \"Memoria utilizzata\" di Monitoraggio Attività: tutta la memoria meno quella libera e i file in cache che macOS può liberare subito.",
                 );
                 let swap = match (s.swap_used, s.swap_total) {
-                    (Some(0), _) => "None".to_string(),
-                    (Some(u), Some(t)) => format!("{} of {}", fmt_mem(u), fmt_mem(t)),
+                    (Some(0), _) => "Nessuno".to_string(),
+                    (Some(u), Some(t)) => format!("{} su {}", fmt_mem(u), fmt_mem(t)),
                     _ => na(),
                 };
-                line(ui, "Swap in use", swap, "Memory macOS has moved to disk (vm.swapusage).");
+                line(
+                    ui,
+                    "Swap in uso",
+                    swap,
+                    "Memoria che macOS ha spostato sul disco (vm.swapusage).",
+                );
             });
         });
+    }
+}
+
+/// Battery condition and S.M.A.R.T. status come from macOS in English.
+fn status_it(s: &str) -> &str {
+    match s {
+        "Normal" => "Normale",
+        "Service Recommended" => "Assistenza consigliata",
+        "Replace Soon" => "Da sostituire presto",
+        "Replace Now" => "Da sostituire",
+        "Verified" => "Verificato",
+        "Failing" => "Guasto",
+        other => other,
     }
 }

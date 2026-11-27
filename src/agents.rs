@@ -64,19 +64,19 @@ fn remove(targets: Vec<(PathBuf, bool)>) -> String {
     let paths: Vec<PathBuf> = targets.into_iter().map(|t| t.0).collect();
     match fsutil::move_to_trash(&paths) {
         Ok(()) => format!(
-            "Removed {}. System items stop after a restart.",
-            crate::theme::plural(paths.len(), "item")
+            "Rimossi: {}. Gli elementi di sistema si fermano dopo un riavvio.",
+            crate::theme::plural(paths.len(), "elemento")
         ),
-        Err(e) => format!("Couldn't remove everything: {e}"),
+        Err(e) => format!("Non è stato possibile rimuovere tutto: {e}"),
     }
 }
 
 impl Agents {
     fn load(&mut self) {
         let sources = [
-            (fsutil::home().join("Library/LaunchAgents"), "User agent", true),
-            (PathBuf::from("/Library/LaunchAgents"), "Global agent", false),
-            (PathBuf::from("/Library/LaunchDaemons"), "System daemon", false),
+            (fsutil::home().join("Library/LaunchAgents"), "Agente utente", true),
+            (PathBuf::from("/Library/LaunchAgents"), "Agente globale", false),
+            (PathBuf::from("/Library/LaunchDaemons"), "Daemon di sistema", false),
         ];
         self.items = sources
             .iter()
@@ -106,18 +106,18 @@ impl Agents {
         ui.horizontal(|ui| {
             theme::icon_tile(ui, icon::ROCKET_LAUNCH, p.accent, 46.0);
             ui.vertical(|ui| {
-                ui.label(theme::bold(format!("{} background items", self.items.len()), 28.0));
+                ui.label(theme::bold(format!("{} elementi in background", self.items.len()), 28.0));
                 let sub = if orphans > 0 {
-                    format!("{orphans} orphaned — their app is already gone")
+                    format!("{orphans} orfani: la loro app non c'è più")
                 } else {
-                    "No orphaned items found".into()
+                    "Nessun elemento orfano".into()
                 };
                 ui.label(theme::dim(sub, 13.5));
             });
             ui.with_layout(Layout::right_to_left(egui::Align::Center), |ui| {
                 if theme::pill(
                     ui,
-                    format!("{}  Refresh", icon::ARROW_CLOCKWISE),
+                    format!("{}  Aggiorna", icon::ARROW_CLOCKWISE),
                     Color32::from_white_alpha(35),
                 )
                 .clicked()
@@ -139,17 +139,17 @@ impl Agents {
                 if self.confirm {
                     let warn = (in_use > 0).then(|| {
                         if in_use == 1 {
-                            "1 item belongs to an app that is still installed. Removing it can stop that app from updating or working.".to_string()
+                            "1 elemento appartiene a un'app ancora installata. Rimuoverlo può impedire all'app di aggiornarsi o di funzionare.".to_string()
                         } else {
-                            format!("{in_use} items belong to apps that are still installed. Removing them can stop those apps from updating or working.")
+                            format!("{in_use} elementi appartengono ad app ancora installate. Rimuoverli può impedire a quelle app di aggiornarsi o di funzionare.")
                         }
                     });
                     match theme::confirm(
                         ui,
-                        &format!("Remove {}?", theme::plural(n, "background item")),
-                        "They are stopped and moved to the Trash. System items stop after a restart.",
+                        &format!("Rimuovere {}?", theme::plural(n, "elemento in background")),
+                        "Vengono fermati e spostati nel Cestino. Gli elementi di sistema si fermano dopo un riavvio.",
                         warn.as_deref(),
-                        &format!("{}  Remove", icon::TRASH),
+                        &format!("{}  Rimuovi", icon::TRASH),
                     ) {
                         Some(true) => {
                             self.confirm = false;
@@ -166,16 +166,16 @@ impl Agents {
                     }
                     return;
                 }
-                if theme::round_button(ui, "Remove", p, n > 0 && self.remove.is_none()).clicked() {
+                if theme::round_button(ui, "Rimuovi", p, n > 0 && self.remove.is_none()).clicked() {
                     self.confirm = true;
                     self.status.clear();
                 }
                 let msg = if !self.status.is_empty() {
                     self.status.clone()
                 } else if n == 0 {
-                    "Only remove items you recognise".into()
+                    "Rimuovi solo gli elementi che riconosci".into()
                 } else {
-                    format!("{} selected · moved to Trash", theme::plural(n, "item"))
+                    format!("Selezionati: {} · vanno nel Cestino", theme::plural(n, "elemento"))
                 };
                 ui.label(theme::dim(msg, 12.5));
             });
@@ -187,7 +187,7 @@ impl Agents {
                 theme::centered(ui, |ui| {
                     ui.add_space(60.0);
                     ui.label(theme::ic(icon::CHECK_CIRCLE, 44.0));
-                    ui.label(theme::dim("No launch agents or daemons found.", 14.0));
+                    ui.label(theme::dim("Nessun agente o daemon di avvio trovato.", 14.0));
                 });
                 return;
             }
@@ -212,11 +212,11 @@ impl Agents {
                                 theme::icon_tile(ui, glyph, color, 34.0);
                                 ui.with_layout(Layout::right_to_left(egui::Align::Center), |ui| {
                                     if it.orphaned {
-                                        theme::badge(ui, "Orphaned", theme::WARN);
+                                        theme::badge(ui, "Orfano", theme::WARN);
                                     }
                                     theme::badge(ui, it.scope, Color32::from_white_alpha(120));
                                     if it.label == crate::monitor::LABEL {
-                                        theme::badge(ui, "MacSweep's menu bar monitor", theme::MONITOR.accent);
+                                        theme::badge(ui, "Monitor di Alfred nella barra dei menu", theme::MONITOR.accent);
                                     }
                                     ui.with_layout(Layout::top_down(egui::Align::Min), |ui| {
                                         let r = ui.add(
@@ -224,7 +224,7 @@ impl Agents {
                                                 .truncate()
                                                 .sense(egui::Sense::click()),
                                         );
-                                        if r.on_hover_text("Reveal plist in Finder").clicked() {
+                                        if r.on_hover_text("Mostra il plist nel Finder").clicked() {
                                             fsutil::reveal(&it.path);
                                         }
                                         ui.add(egui::Label::new(theme::dim(&it.program, 11.5)).truncate());

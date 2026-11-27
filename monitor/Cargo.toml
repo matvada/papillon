@@ -1,11 +1,11 @@
 [package]
-name = "macsweep-monitor"
-version = "0.3.0"
+name = "alfred-monitor"
+version = "1.0.0"
 edition = "2024"
-description = "MacSweep's tiny menu-bar monitor (CPU, memory, disk)"
+description = "Il papillon di Alfred nella barra dei menu e il suo cruscotto"
 license = "MIT"
-repository = "https://github.com/nihal4/macsweep"
-authors = ["S. M. Nihal Ahmed"]
+repository = "https://github.com/matvada/alfred"
+authors = ["Matteo Vada", "S. M. Nihal Ahmed (MacSweep)"]
 
 # Only native macOS frameworks: no graphics engine, no async runtime.
 [target.'cfg(target_os = "macos")'.dependencies]

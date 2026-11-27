@@ -1,5 +1,5 @@
 #!/bin/bash
-# Rebuilds assets/Phosphor-Fill.ttf with only the icons MacSweep uses
+# Rebuilds assets/Phosphor-Fill.ttf with only the icons Alfred uses
 # (the `\u{E…}` constants in src/theme.rs), from the full font in
 # assets/source/. Run it after adding an icon; `cargo test` fails if an
 # icon in theme.rs is missing from the subset.

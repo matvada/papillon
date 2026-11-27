@@ -1,7 +1,7 @@
 //! Menu Bar Monitor: turns the tiny helper app on or off and sets what it shows.
 //!
-//! The helper ("MacSweep Monitor.app", inside MacSweep.app) runs on its own as
-//! a login item, so MacSweep itself never has to stay open. It is off until
+//! The helper ("Alfred Monitor.app", inside Alfred.app) runs on its own as
+//! a login item, so Alfred itself never has to stay open. It is off until
 //! the user turns it on here, and turning it off removes it completely.
 use crate::fsutil;
 use crate::job::{self, Job};
@@ -29,9 +29,9 @@ impl Preview for Config {
             v.push("RAM 61%");
         }
         if self.disk {
-            v.push("120 GB free");
+            v.push("120 GB liberi");
         }
-        if v.is_empty() { "MacSweep".into() } else { v.join("  ") }
+        v.join("  ")
     }
 }
 
@@ -43,10 +43,10 @@ fn plist_path() -> PathBuf {
     fsutil::home().join(format!("Library/LaunchAgents/{LABEL}.plist"))
 }
 
-/// The helper's executable inside this copy of MacSweep.app.
+/// The helper's executable inside this copy of Alfred.app.
 fn helper_exe() -> Option<PathBuf> {
     let contents = std::env::current_exe().ok()?.parent()?.parent()?.to_path_buf();
-    let exe = contents.join("Library/LoginItems/MacSweep Monitor.app/Contents/MacOS/macsweep-monitor");
+    let exe = contents.join("Library/LoginItems/Alfred Monitor.app/Contents/MacOS/alfred-monitor");
     exe.exists().then_some(exe)
 }
 
@@ -84,20 +84,20 @@ fn login_item(exe: &std::path::Path) -> plist::Value {
     plist::Value::Dictionary(d)
 }
 
-/// A login item must point at a copy of MacSweep that will still be there
+/// A login item must point at a copy of Alfred that will still be there
 /// after a restart. Apps opened from Downloads are run by macOS from a hidden
 /// temporary folder ("App Translocation"), and disk images get unmounted.
 fn install_problem(exe: &std::path::Path) -> Option<&'static str> {
     let p = exe.to_string_lossy();
     if p.contains("/AppTranslocation/") || p.starts_with("/Volumes/") || p.starts_with("/private/var/folders/") {
-        Some("Move MacSweep to your Applications folder and open it from there, then turn the monitor on.")
+        Some("Sposta Alfred nella cartella Applicazioni, aprilo da lì e poi attiva il cruscotto.")
     } else {
         None
     }
 }
 
 fn turn_on() -> Result<(), String> {
-    let exe = helper_exe().ok_or("The monitor isn't included in this copy of MacSweep. Install the latest release.")?;
+    let exe = helper_exe().ok_or("Questa copia di Alfred non include il monitor. Installa l'ultima versione.")?;
     if let Some(problem) = install_problem(&exe) {
         return Err(problem.into());
     }
@@ -107,7 +107,7 @@ fn turn_on() -> Result<(), String> {
     }
     login_item(&exe)
         .to_file_xml(&path)
-        .map_err(|e| format!("Couldn't save the login item: {e}"))?;
+        .map_err(|e| format!("Impossibile salvare l'elemento login: {e}"))?;
     let domain = format!("gui/{}", uid());
     let _ = launchctl(&["bootout", &format!("{domain}/{LABEL}")]);
     if launchctl(&["bootstrap", &domain, &path.to_string_lossy()]) {
@@ -115,11 +115,11 @@ fn turn_on() -> Result<(), String> {
         Ok(())
     } else {
         let _ = std::fs::remove_file(&path);
-        Err("macOS didn't start the monitor. Try again, or check System Settings › General › Login Items.".into())
+        Err("macOS non ha avviato il monitor. Riprova o controlla Impostazioni di Sistema › Generali › Elementi login.".into())
     }
 }
 
-/// Records which MacSweep version started the monitor.
+/// Records which Alfred version started the monitor.
 fn version_path() -> PathBuf {
     conf_path().with_file_name("monitor.version")
 }
@@ -128,7 +128,7 @@ fn remember_version() {
     let _ = std::fs::write(version_path(), env!("CARGO_PKG_VERSION"));
 }
 
-/// The running monitor is older than the helper inside this MacSweep: the
+/// The running monitor is older than the helper inside this Alfred: the
 /// app was updated (new version), or rebuilt/re-copied after it started.
 fn running_is_outdated(exe: &std::path::Path) -> bool {
     let recorded = std::fs::read_to_string(version_path()).unwrap_or_default();
@@ -140,7 +140,7 @@ fn running_is_outdated(exe: &std::path::Path) -> bool {
         .ok()
         .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
         .map(|d| d.as_secs());
-    match (crate::health::find_process("macsweep-monitor"), changed) {
+    match (crate::health::find_process("alfred-monitor"), changed) {
         (Some(p), Some(c)) => c > p.started,
         _ => false,
     }
@@ -165,7 +165,7 @@ fn notify_monitor() {
     }
 }
 
-/// If MacSweep was moved or updated, point the login item at this copy and
+/// If Alfred was moved or updated, point the login item at this copy and
 /// restart the monitor, so it never keeps running an old version until logout.
 pub fn repair_on_launch() {
     if !is_on() {
@@ -205,7 +205,7 @@ struct Probe {
 }
 
 fn probe() -> Probe {
-    let running = crate::health::find_process("macsweep-monitor");
+    let running = crate::health::find_process("alfred-monitor");
     Probe {
         on: is_on(),
         memory: running.and_then(|p| footprint(p.pid)),
@@ -286,7 +286,7 @@ impl Monitor {
             self.probe_job = Some(Job::spawn(&ctx, |_, _| probe()));
         }
         if let Some(pr) = job::poll(&mut self.probe_job, &ctx) {
-            // The helper's own menu can turn it off while MacSweep is open.
+            // The helper's own menu can turn it off while Alfred is open.
             if self.switching.is_none() {
                 self.on = pr.on;
             }
@@ -319,24 +319,24 @@ impl Monitor {
             ui.horizontal(|ui| {
                 theme::icon_tile(ui, icon::GAUGE, p.accent, 34.0);
                 ui.vertical(|ui| {
-                    ui.label(theme::semi("Menu bar monitor", 15.0));
+                    ui.label(theme::semi("Cruscotto nella barra dei menu", 15.0));
                     let starting = now - self.on_since < 8.0 || self.last.is_none();
                     let (sub, warn) = match (&self.error, self.on, running, usage) {
                         (Some(e), ..) => (e.clone(), true),
-                        (None, false, ..) => ("Off · nothing runs in the background".to_string(), false),
+                        (None, false, ..) => ("Disattivo · non gira niente in background".to_string(), false),
                         (None, true, true, Some((mem, cpu))) => (
                             format!(
-                                "On · the monitor itself uses {:.1} MB of memory and {cpu:.1}% CPU",
+                                "Attivo · il cruscotto usa {:.1} MB di memoria e {cpu:.1}% di CPU",
                                 mem as f64 / 1e6
                             ),
                             false,
                         ),
-                        (None, true, true, None) => ("On · measuring…".to_string(), false),
-                        (None, true, false, _) if starting => ("On · starting…".to_string(), false),
+                        (None, true, true, None) => ("Attivo · sto misurando…".to_string(), false),
+                        (None, true, false, _) if starting => ("Attivo · in avvio…".to_string(), false),
                         // Switched on, but not running: usually blocked in Login Items.
                         (None, true, false, _) => (
-                            "On, but not running. macOS may be blocking it: in System Settings › General › Login Items, \
-                             allow macsweep-monitor in the background, then turn it off and on here."
+                            "Attivo, ma non in esecuzione. Forse macOS lo blocca: in Impostazioni di Sistema › Generali › Elementi login, \
+                             consenti alfred-monitor in background, poi disattivalo e riattivalo qui."
                                 .to_string(),
                             true,
                         ),
@@ -350,10 +350,10 @@ impl Monitor {
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     let busy = self.switching.is_some();
                     let (label, fill) = match (busy, self.on) {
-                        (true, true) => ("Turning off…", Color32::from_white_alpha(35)),
-                        (true, false) => ("Turning on…", Color32::from_white_alpha(35)),
-                        (false, true) => ("Turn Off", Color32::from_white_alpha(35)),
-                        (false, false) => ("Turn On", p.accent.gamma_multiply(0.8)),
+                        (true, true) => ("Disattivo…", Color32::from_white_alpha(35)),
+                        (true, false) => ("Attivo…", Color32::from_white_alpha(35)),
+                        (false, true) => ("Disattiva", Color32::from_white_alpha(35)),
+                        (false, false) => ("Attiva", p.accent.gamma_multiply(0.8)),
                     };
                     if theme::pill(ui, label, fill).clicked() && !busy {
                         self.error = None;
@@ -380,21 +380,29 @@ impl Monitor {
                     .corner_radius(6)
                     .inner_margin(egui::Margin::symmetric(12, 5))
                     .show(ui, |ui| {
-                        ui.label(theme::text(self.config.preview(), 13.0).monospace());
+                        ui.horizontal(|ui| {
+                            let (r, _) = ui.allocate_exact_size(egui::vec2(22.0, 16.0), egui::Sense::hover());
+                            theme::bowtie(ui.painter(), r.center(), 20.0, Color32::WHITE);
+                            let t = self.config.preview();
+                            if !t.is_empty() {
+                                ui.label(theme::text(t, 13.0).monospace());
+                            }
+                        });
                     });
                 ui.add_space(8.0);
+                ui.label(theme::dim("Accanto al papillon:", 12.5));
                 let mut changed = false;
                 changed |= ui.checkbox(&mut self.config.cpu, "CPU").changed();
-                changed |= ui.checkbox(&mut self.config.ram, "Memory").changed();
-                changed |= ui.checkbox(&mut self.config.disk, "Free disk space").changed();
+                changed |= ui.checkbox(&mut self.config.ram, "Memoria").changed();
+                changed |= ui.checkbox(&mut self.config.disk, "Spazio libero su disco").changed();
                 if changed {
                     self.save();
                 }
             });
             ui.add_space(8.0);
             ui.horizontal(|ui| {
-                ui.label(theme::dim("Update", 12.5));
-                for (s, name) in [(1u32, "Live"), (2, "Every 2 s"), (5, "Every 5 s")] {
+                ui.label(theme::dim("Aggiornamento", 12.5));
+                for (s, name) in [(1u32, "In tempo reale"), (2, "Ogni 2 s"), (5, "Ogni 5 s")] {
                     let fill = if self.config.interval == s {
                         Color32::from_white_alpha(70)
                     } else {
@@ -408,7 +416,7 @@ impl Monitor {
             });
             ui.add_space(6.0);
             ui.label(theme::dim(
-                "A separate tiny helper: MacSweep doesn't stay open. Changes apply instantly; turning it off removes it completely.",
+                "Clic sul papillon per il cruscotto: disco, memoria, CPU, batteria, rete e Cestino. È un piccolo aiutante separato, Alfred non resta aperto. Le modifiche valgono subito; disattivandolo viene rimosso del tutto.",
                 12.0,
             ));
         });
@@ -428,17 +436,17 @@ mod tests {
             interval: 10,
         };
         assert_eq!(Config::parse(&c.render()), c);
-        assert_eq!(c.preview(), "RAM 61%  120 GB free");
-        assert_eq!(Config::parse("").preview(), "CPU 12%  RAM 61%  120 GB free");
+        assert_eq!(c.preview(), "RAM 61%  120 GB liberi");
+        assert_eq!(Config::parse("").preview(), "", "just the bow tie by default");
     }
 
     #[test]
     fn temporary_copies_are_refused() {
-        let ok = std::path::Path::new("/Applications/MacSweep.app/Contents/Library/LoginItems/x");
+        let ok = std::path::Path::new("/Applications/Alfred.app/Contents/Library/LoginItems/x");
         assert!(install_problem(ok).is_none());
         for bad in [
-            "/private/var/folders/ab/T/AppTranslocation/1234/d/MacSweep.app/Contents/x",
-            "/Volumes/MacSweep/MacSweep.app/Contents/x",
+            "/private/var/folders/ab/T/AppTranslocation/1234/d/Alfred.app/Contents/x",
+            "/Volumes/Alfred/Alfred.app/Contents/x",
         ] {
             assert!(install_problem(std::path::Path::new(bad)).is_some(), "{bad}");
         }
@@ -446,7 +454,7 @@ mod tests {
 
     #[test]
     fn login_item_restarts_only_after_a_crash() {
-        let v = login_item(std::path::Path::new("/Applications/MacSweep.app/x"));
+        let v = login_item(std::path::Path::new("/Applications/Alfred.app/x"));
         let d = v.as_dictionary().unwrap();
         assert_eq!(d.get("Label").and_then(|v| v.as_string()), Some(LABEL));
         assert_eq!(d.get("RunAtLoad").and_then(|v| v.as_boolean()), Some(true));

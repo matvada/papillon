@@ -54,14 +54,14 @@ impl Kind {
     }
     fn label(self) -> &'static str {
         match self {
-            Kind::Video => "Videos",
-            Kind::Archive => "Archives",
-            Kind::Installer => "Installers & Disk Images",
-            Kind::Model => "Models & Data",
+            Kind::Video => "Video",
+            Kind::Archive => "Archivi",
+            Kind::Installer => "Installer e immagini disco",
+            Kind::Model => "Modelli e dati",
             Kind::Audio => "Audio",
-            Kind::Image => "Images",
-            Kind::Document => "Documents",
-            Kind::Other => "Other",
+            Kind::Image => "Immagini",
+            Kind::Document => "Documenti",
+            Kind::Other => "Altro",
         }
     }
     pub fn glyph(self) -> &'static str {
@@ -305,12 +305,12 @@ impl Large {
                 ui,
                 p,
                 icon::MAGNIFYING_GLASS,
-                "Searching your home folder…",
-                &format!("{} checked", theme::plural(job.progress(), "item")),
+                "Cerco nella tua cartella Inizio…",
+                &format!("Controllati: {}", theme::plural(job.progress(), "elemento")),
             );
             theme::centered(ui, |ui| {
                 ui.add_space(14.0);
-                if theme::pill(ui, format!("{}  Stop", icon::STOP), Color32::from_white_alpha(40)).clicked() {
+                if theme::pill(ui, format!("{}  Ferma", icon::STOP), Color32::from_white_alpha(40)).clicked() {
                     job.stop();
                     self.partial = true;
                 }
@@ -318,18 +318,24 @@ impl Large {
             return;
         }
         if self.trash.is_some() {
-            busy_screen(ui, p, icon::TRASH, "Moving to Trash…", "Finder may ask for your password.");
+            busy_screen(
+                ui,
+                p,
+                icon::TRASH,
+                "Sposto nel Cestino…",
+                "Il Finder potrebbe chiederti la password.",
+            );
             return;
         }
         if let Some((n, freed, err)) = &self.done {
             let sub = match err {
-                Some(e) => format!("Some files couldn't be moved: {e}"),
-                None => "Empty the Trash (bottom-left) to get the space back.".into(),
+                Some(e) => format!("Alcuni file non sono stati spostati: {e}"),
+                None => "Svuota il Cestino (in basso a sinistra) per recuperare lo spazio.".into(),
             };
             if done_screen(
                 ui,
                 p,
-                &format!("{} · {} moved to Trash", theme::plural(*n, "file"), fmt_size(*freed)),
+                &format!("{} · {} spostati nel Cestino", theme::plural(*n, "file"), fmt_size(*freed)),
                 &sub,
             ) {
                 self.done = None;
@@ -342,9 +348,9 @@ impl Large {
                 ui.add_space(ui.available_height() * 0.10);
                 theme::hero(ui, icon::FOLDER, p, 150.0, false, None);
                 ui.add_space(10.0);
-                ui.label(theme::bold("Large & Old Files", 30.0));
+                ui.label(theme::bold("File grandi e vecchi", 30.0));
                 ui.label(theme::dim(
-                    "Find big files you forgot about — old downloads,\nvideos, disk images and model checkpoints.",
+                    "Trova i file pesanti che hai dimenticato: vecchi download,\nvideo, immagini disco e checkpoint dei modelli.",
                     15.0,
                 ));
                 ui.add_space(16.0);
@@ -368,13 +374,13 @@ impl Large {
                     }
                 });
                 ui.add_space(16.0);
-                if theme::round_button(ui, "Scan", p, true).clicked() {
+                if theme::round_button(ui, "Scansiona", p, true).clicked() {
                     self.start(&ctx);
                 }
                 ui.add_space(8.0);
                 ui.label(theme::dim(
                     format!(
-                        "{}  App data, Photos and Music libraries, the Trash and iCloud-only files are never listed.",
+                        "{}  Dati delle app, librerie di Foto e Musica, Cestino e file solo su iCloud non vengono mai elencati.",
                         icon::LOCK_SIMPLE
                     ),
                     12.5,
@@ -398,13 +404,13 @@ impl Large {
                     format!("{} MB", self.min_mb)
                 };
                 ui.label(theme::dim(
-                    format!("in {} larger than {limit}", theme::plural(self.files.len(), "file")),
+                    format!("in {} oltre {limit}", theme::plural(self.files.len(), "file")),
                     13.5,
                 ));
                 if self.partial {
                     ui.label(
                         theme::text(
-                            format!("{}  Scan stopped early — results are incomplete", icon::WARNING),
+                            format!("{}  Scansione interrotta: i risultati sono incompleti", icon::WARNING),
                             12.0,
                         )
                         .color(theme::WARN),
@@ -414,15 +420,15 @@ impl Large {
             ui.with_layout(Layout::right_to_left(egui::Align::Center), |ui| {
                 if theme::pill(
                     ui,
-                    format!("{}  Scan again", icon::ARROW_CLOCKWISE),
+                    format!("{}  Scansiona di nuovo", icon::ARROW_CLOCKWISE),
                     Color32::from_white_alpha(35),
                 )
                 .clicked()
                 {
                     self.start(ctx);
                 }
-                if theme::pill(ui, "Change size", Color32::from_white_alpha(18))
-                    .on_hover_text("Pick a different minimum file size")
+                if theme::pill(ui, "Cambia dimensione", Color32::from_white_alpha(18))
+                    .on_hover_text("Scegli un'altra dimensione minima dei file")
                     .clicked()
                 {
                     self.scanned = false;
@@ -457,23 +463,17 @@ impl Large {
                         self.confirm = false;
                     }
                     if self.confirm {
-                        let warn = (hidden > 0).then(|| {
-                            format!(
-                                "{} of them {} hidden by the current filter.",
-                                hidden,
-                                if hidden == 1 { "is" } else { "are" }
-                            )
-                        });
+                        let warn = (hidden > 0).then(|| format!("Di questi, {} nascosti dal filtro attuale.", hidden));
                         match theme::confirm(
                             ui,
-                            &format!("Move {} ({}) to the Trash?", theme::plural(n, "file"), fmt_size(sel)),
+                            &format!("Spostare {} ({}) nel Cestino?", theme::plural(n, "file"), fmt_size(sel)),
                             if n == 1 {
-                                "You can put it back from the Trash until you empty it."
+                                "Puoi recuperarlo dal Cestino finché non lo svuoti."
                             } else {
-                                "You can put them back from the Trash until you empty it."
+                                "Puoi recuperarli dal Cestino finché non lo svuoti."
                             },
                             warn.as_deref(),
-                            &format!("{}  Move to Trash", icon::TRASH),
+                            &format!("{}  Sposta nel Cestino", icon::TRASH),
                         ) {
                             Some(true) => {
                                 self.confirm = false;
@@ -485,12 +485,16 @@ impl Large {
                         }
                         return;
                     }
-                    if theme::round_button(ui, "Remove", p, n > 0).clicked() {
+                    if theme::round_button(ui, "Rimuovi", p, n > 0).clicked() {
                         self.confirm = true;
                     }
-                    let mut msg = format!("{} · {} selected · moved to Trash", theme::plural(n, "file"), fmt_size(sel));
+                    let mut msg = format!(
+                        "{} · {} selezionati · vanno nel Cestino",
+                        theme::plural(n, "file"),
+                        fmt_size(sel)
+                    );
                     if hidden > 0 {
-                        msg.push_str(&format!(" · {hidden} not shown in this view"));
+                        msg.push_str(&format!(" · {hidden} non visibili qui"));
                     }
                     ui.label(theme::dim(msg, 12.5));
                 });
@@ -523,7 +527,7 @@ impl Large {
                     };
                 egui::ScrollArea::vertical().auto_shrink(false).show(ui, |ui| {
                     let all: u64 = self.files.iter().map(|f| f.size).sum();
-                    entry(ui, None, "All Files", icon::FOLDER, p.accent, all, self.files.len());
+                    entry(ui, None, "Tutti i file", icon::FOLDER, p.accent, all, self.files.len());
                     for k in Kind::ALL {
                         let (n, s) = self
                             .files
@@ -535,7 +539,7 @@ impl Large {
                         }
                     }
                     ui.add_space(8.0);
-                    ui.checkbox(&mut self.old_only, theme::text("Not opened in a year", 13.0));
+                    ui.checkbox(&mut self.old_only, theme::text("Non aperti da un anno", 13.0));
                 });
             });
 
@@ -543,8 +547,12 @@ impl Large {
         theme::card(ui, |ui| {
             ui.set_min_size(ui.available_size());
             ui.horizontal(|ui| {
-                ui.label(theme::dim("Sort by", 12.5));
-                for (label, key) in [("Size", SortBy::Size), ("Oldest", SortBy::Age), ("Name", SortBy::Name)] {
+                ui.label(theme::dim("Ordina per", 12.5));
+                for (label, key) in [
+                    ("Dimensione", SortBy::Size),
+                    ("Più vecchi", SortBy::Age),
+                    ("Nome", SortBy::Name),
+                ] {
                     let fill = if self.sort == key {
                         Color32::from_white_alpha(70)
                     } else {
@@ -556,7 +564,7 @@ impl Large {
                     }
                 }
                 ui.with_layout(Layout::right_to_left(egui::Align::Center), |ui| {
-                    if !self.selected.is_empty() && ui.link(theme::dim("Deselect all", 12.5)).clicked() {
+                    if !self.selected.is_empty() && ui.link(theme::dim("Deseleziona tutto", 12.5)).clicked() {
                         self.selected.clear();
                     }
                 });
@@ -567,7 +575,7 @@ impl Large {
                 theme::centered(ui, |ui| {
                     ui.add_space(60.0);
                     ui.label(theme::ic(icon::CHECK_CIRCLE, 44.0));
-                    ui.label(theme::dim("Nothing here.", 14.0));
+                    ui.label(theme::dim("Qui non c'è niente.", 14.0));
                 });
                 return;
             }
@@ -610,7 +618,7 @@ impl Large {
                                     let loc = f.path.parent().map(fsutil::pretty).unwrap_or_default();
                                     let r =
                                         ui.add(egui::Label::new(theme::dim(loc, 11.5)).truncate().sense(egui::Sense::click()));
-                                    if r.on_hover_text("Reveal in Finder").clicked() {
+                                    if r.on_hover_text("Mostra nel Finder").clicked() {
                                         fsutil::reveal(&f.path);
                                     }
                                 });
@@ -636,7 +644,7 @@ mod tests {
 
     #[test]
     fn app_data_libraries_hidden_folders_and_packages_are_never_listed() {
-        let d = std::env::temp_dir().join(format!("macsweep-large-{}", std::process::id()));
+        let d = std::env::temp_dir().join(format!("alfred-large-{}", std::process::id()));
         let _ = fs::remove_dir_all(&d);
         let big = vec![1u8; 20_000];
         for p in [

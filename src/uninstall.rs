@@ -136,31 +136,31 @@ fn detect_arch(app: &Path, exe: Option<&str>) -> Arch {
 /// User-data folders (browser profiles, mailboxes, logins, saved content)
 /// are never pre-selected: removing them is always the user's explicit choice.
 const LIB_DIRS: [(&str, &str, bool); 13] = [
-    ("Application Support", "App Support", true),
+    ("Application Support", "Supporto app", true),
     ("Caches", "Cache", false),
-    ("Preferences", "Preferences", false),
-    ("Preferences/ByHost", "Preferences", false),
+    ("Preferences", "Preferenze", false),
+    ("Preferences/ByHost", "Preferenze", false),
     ("Containers", "Container", true),
     ("Group Containers", "Group Container", true),
-    ("Saved Application State", "Saved State", false),
-    ("Logs", "Logs", false),
-    ("HTTPStorages", "Web Data", true),
-    ("WebKit", "Web Data", true),
-    ("Cookies", "Cookies", true),
-    ("LaunchAgents", "Launch Agent", false),
-    ("Application Scripts", "Scripts", false),
+    ("Saved Application State", "Stato salvato", false),
+    ("Logs", "Log", false),
+    ("HTTPStorages", "Dati web", true),
+    ("WebKit", "Dati web", true),
+    ("Cookies", "Cookie", true),
+    ("LaunchAgents", "Agente di avvio", false),
+    ("Application Scripts", "Script", false),
 ];
 
 /// System-wide folders (in /Library, for all users). Items here are matched
 /// by bundle ID only, and removing them asks for your password.
 const SYS_DIRS: [(&str, &str, bool); 7] = [
-    ("Application Support", "App Support · all users", true),
-    ("Caches", "Cache · all users", false),
-    ("Preferences", "Preferences · all users", false),
-    ("Logs", "Logs · all users", false),
-    ("LaunchAgents", "Launch Agent · all users", false),
-    ("LaunchDaemons", "Background service", false),
-    ("PrivilegedHelperTools", "Helper tool", false),
+    ("Application Support", "Supporto app · tutti gli utenti", true),
+    ("Caches", "Cache · tutti gli utenti", false),
+    ("Preferences", "Preferenze · tutti gli utenti", false),
+    ("Logs", "Log · tutti gli utenti", false),
+    ("LaunchAgents", "Agente di avvio · tutti gli utenti", false),
+    ("LaunchDaemons", "Servizio in background", false),
+    ("PrivilegedHelperTools", "Strumento di supporto", false),
 ];
 
 struct LibItem {
@@ -457,7 +457,7 @@ pub fn load_icon(app: &Path, icon_file: Option<&str>) -> Option<ColorImage> {
 /// Newer apps keep their icon in an asset catalog instead of an .icns file.
 /// For those, ask macOS (Quick Look) to render the icon Finder shows.
 pub fn system_icon(app: &Path) -> Option<ColorImage> {
-    let dir = std::env::temp_dir().join(format!("macsweep-icons-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("alfred-icons-{}", std::process::id()));
     std::fs::create_dir_all(&dir).ok()?;
     Command::new("/usr/bin/qlmanage")
         .args(["-t", "-s", "128", "-o"])
@@ -479,7 +479,7 @@ fn decode_png(path: &Path) -> Option<ColorImage> {
 }
 
 /// A PNG held in memory (e.g. a website's icon from the browser's database).
-/// Website icons are small (MacSweep asks for 16–128 px); anything claiming
+/// Website icons are small (Alfred asks for 16–128 px); anything claiming
 /// to be bigger than 256 px is refused before any memory is set aside.
 pub fn decode_png_bytes(bytes: &[u8]) -> Option<ColorImage> {
     decode_png_from(std::io::Cursor::new(bytes), 256)
@@ -487,7 +487,7 @@ pub fn decode_png_bytes(bytes: &[u8]) -> Option<ColorImage> {
 
 /// Decodes a PNG no wider or taller than `max_side` pixels. The size the
 /// file claims is checked before decoding, so a file claiming to be huge
-/// can't make MacSweep set aside lots of memory.
+/// can't make Alfred set aside lots of memory.
 fn decode_png_from<R: std::io::BufRead + std::io::Seek>(reader: R, max_side: u32) -> Option<ColorImage> {
     let mut dec = png::Decoder::new_with_limits(reader, png::Limits { bytes: 16 * 1024 * 1024 });
     dec.set_transformations(png::Transformations::EXPAND | png::Transformations::STRIP_16);
@@ -550,7 +550,7 @@ fn last_opened(app: &Path) -> String {
         .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
         .unwrap_or_default();
     if s.is_empty() || s == "(null)" {
-        "Never / unknown".into()
+        "Mai / sconosciuto".into()
     } else {
         s.chars().take(10).collect()
     }
@@ -612,7 +612,7 @@ fn uninstall(apps: Vec<AppInfo>) -> (usize, u64, Option<String>) {
         .sum();
     if !still_running.is_empty() {
         err = Some(format!(
-            "{} is still running — quit it and try again.",
+            "{} è ancora in esecuzione: chiudila e riprova.",
             still_running.join(", ")
         ));
     }
@@ -625,7 +625,7 @@ fn arch_badge(ui: &mut Ui, arch: Arch) {
     match arch {
         Arch::Universal => theme::badge(ui, "Universal", Color32::from_rgb(0x5a, 0xa8, 0xff)),
         Arch::AppleSilicon => theme::badge(ui, "Apple Silicon", Color32::from_rgb(0x34, 0xd9, 0x9a)),
-        Arch::Intel => theme::badge(ui, "Intel · runs via Rosetta", theme::WARN),
+        Arch::Intel => theme::badge(ui, "Intel · gira con Rosetta", theme::WARN),
         Arch::Unknown => {}
     }
 }
@@ -694,7 +694,11 @@ impl Uninstaller {
         }
         if let Some(icons) = job::poll(&mut self.icon_job, &ctx) {
             for (path, img) in icons {
-                let tex = ctx.load_texture(path.to_string_lossy(), img, TextureOptions::LINEAR);
+                let tex = ctx.load_texture(
+                    path.to_string_lossy(),
+                    img,
+                    TextureOptions::LINEAR.with_mipmap_mode(Some(egui::TextureFilter::Linear)),
+                );
                 self.icons.insert(path, tex);
             }
         }
@@ -708,23 +712,21 @@ impl Uninstaller {
         }
 
         if self.remove.is_some() {
-            busy_screen(
-                ui,
-                p,
-                icon::PACKAGE,
-                "Uninstalling…",
-                "Quitting apps and moving them to the Trash.",
-            );
+            busy_screen(ui, p, icon::PACKAGE, "Disinstallo…", "Chiudo le app e le sposto nel Cestino.");
             return;
         }
         if let Some((n, freed, err)) = &self.done {
             let sub = err
                 .clone()
-                .unwrap_or_else(|| "Empty the Trash (bottom-left) to get the space back.".into());
+                .unwrap_or_else(|| "Svuota il Cestino (in basso a sinistra) per recuperare lo spazio.".into());
             let title = if *n == 0 {
-                "Nothing was removed".to_string()
+                "Non è stato rimosso niente".to_string()
             } else {
-                format!("{n} app{} removed · {}", if *n == 1 { "" } else { "s" }, fmt_size(*freed))
+                format!(
+                    "{n} {} · {}",
+                    if *n == 1 { "app rimossa" } else { "app rimosse" },
+                    fmt_size(*freed)
+                )
             };
             if done_screen(ui, p, &title, &sub) {
                 self.done = None;
@@ -737,13 +739,13 @@ impl Uninstaller {
                     ui,
                     p,
                     icon::PACKAGE,
-                    "Measuring your apps…",
-                    "Finding every app and the files it left around.",
+                    "Misuro le tue app…",
+                    "Cerco ogni app e i file che si è lasciata dietro.",
                 );
             } else {
                 theme::centered(ui, |ui| {
                     ui.add_space(120.0);
-                    ui.label(theme::dim("No apps found.", 15.0));
+                    ui.label(theme::dim("Nessuna app trovata.", 15.0));
                 });
             }
             return;
@@ -766,19 +768,19 @@ impl Uninstaller {
             theme::icon_tile(ui, icon::PACKAGE, theme::APPS.accent, 46.0);
             ui.vertical(|ui| {
                 ui.label(theme::bold(theme::plural(self.apps.len(), "app"), 28.0));
-                ui.label(theme::dim(format!("{} including their support files", fmt_size(total)), 13.5));
+                ui.label(theme::dim(format!("{} compresi i file di supporto", fmt_size(total)), 13.5));
             });
             ui.with_layout(Layout::right_to_left(egui::Align::Center), |ui| {
                 let busy = self.scan.is_some();
                 let label = if busy {
-                    "Refreshing…".to_string()
+                    "Aggiorno…".to_string()
                 } else {
-                    format!("{}  Refresh", icon::ARROW_CLOCKWISE)
+                    format!("{}  Aggiorna", icon::ARROW_CLOCKWISE)
                 };
                 if theme::pill(ui, label, Color32::from_white_alpha(35)).clicked() && !busy {
                     self.rescan(ctx);
                 }
-                for (label, size) in [("Size", true), ("Name", false)] {
+                for (label, size) in [("Dimensione", true), ("Nome", false)] {
                     let fill = if self.sort_size == size {
                         Color32::from_white_alpha(70)
                     } else {
@@ -788,10 +790,10 @@ impl Uninstaller {
                         self.sort_size = size;
                     }
                 }
-                ui.label(theme::dim("Sort", 12.5));
+                ui.label(theme::dim("Ordina", 12.5));
                 ui.add(
                     egui::TextEdit::singleline(&mut self.query)
-                        .hint_text("Search apps")
+                        .hint_text("Cerca app")
                         .desired_width(180.0)
                         .margin(egui::vec2(10.0, 6.0)),
                 );
@@ -820,7 +822,7 @@ impl Uninstaller {
                         let names: Vec<&str> = chosen.iter().map(|a| a.name.as_str()).collect();
                         let list = match names.len() {
                             0..=3 => names.join(", "),
-                            k => format!("{} and {} more", names[..3].join(", "), k - 3),
+                            k => format!("{} e altre {}", names[..3].join(", "), k - 3),
                         };
                         let with_data: Vec<&str> = chosen
                             .iter()
@@ -829,16 +831,16 @@ impl Uninstaller {
                             .collect();
                         let warn = (!with_data.is_empty()).then(|| {
                             format!(
-                                "Your data for {} is ticked too (profiles, accounts, saved content).",
+                                "Sono selezionati anche i tuoi dati di {} (profili, account, contenuti salvati).",
                                 with_data.join(", ")
                             )
                         });
                         match theme::confirm(
                             ui,
-                            &format!("Uninstall {} ({})?", theme::plural(n, "app"), fmt_size(size)),
-                            &format!("{list} will be quit and moved to the Trash with the ticked support files."),
+                            &format!("Disinstallare {} ({})?", theme::plural(n, "app"), fmt_size(size)),
+                            &format!("{list}: verranno chiuse e spostate nel Cestino con i file di supporto selezionati."),
                             warn.as_deref(),
-                            &format!("{}  Uninstall", icon::TRASH),
+                            &format!("{}  Disinstalla", icon::TRASH),
                         ) {
                             Some(true) => {
                                 self.confirm_for = None;
@@ -849,13 +851,17 @@ impl Uninstaller {
                         }
                         return;
                     }
-                    if theme::round_button(ui, "Uninstall", p, n > 0).clicked() {
+                    if theme::round_button(ui, "Disinstalla", p, n > 0).clicked() {
                         self.confirm_for = Some(key);
                     }
                     let msg = if n == 0 {
-                        "Tick the apps you want to remove".to_string()
+                        "Spunta le app da rimuovere".to_string()
                     } else {
-                        format!("{} selected · {} · moved to Trash", theme::plural(n, "app"), fmt_size(size))
+                        format!(
+                            "Selezionate: {} · {} · vanno nel Cestino",
+                            theme::plural(n, "app"),
+                            fmt_size(size)
+                        )
                     };
                     ui.label(theme::dim(msg, 12.5));
                 });
@@ -891,13 +897,13 @@ impl Uninstaller {
                                     ui.label(theme::semi(fmt_size(app.total()), 13.5));
                                     if app.arch == Arch::Intel {
                                         ui.label(theme::ic(icon::WARNING, 14.0).color(theme::WARN))
-                                            .on_hover_text("Intel-only app (runs through Rosetta)");
+                                            .on_hover_text("App solo Intel (gira con Rosetta)");
                                     }
                                     ui.with_layout(Layout::top_down(egui::Align::Min), |ui| {
                                         ui.add_space(8.0);
                                         ui.add(egui::Label::new(theme::semi(&app.name, 14.0)).truncate());
                                         let sub = if app.broken {
-                                            "Broken shortcut".to_string()
+                                            "Collegamento interrotto".to_string()
                                         } else {
                                             app.version.clone().unwrap_or_default()
                                         };
@@ -925,8 +931,8 @@ impl Uninstaller {
                 theme::centered(ui, |ui| {
                     ui.add_space(ui.available_height() * 0.3);
                     ui.label(theme::ic(icon::PACKAGE, 54.0));
-                    ui.label(theme::semi("Select an app", 18.0));
-                    ui.label(theme::dim("See its details and every file it keeps on your Mac.", 13.5));
+                    ui.label(theme::semi("Seleziona un'app", 18.0));
+                    ui.label(theme::dim("Vedi i dettagli e ogni file che tiene sul tuo Mac.", 13.5));
                 });
             });
             return;
@@ -949,7 +955,7 @@ impl Uninstaller {
                 ui.vertical(|ui| {
                     ui.label(theme::bold(&app.name, 24.0));
                     ui.label(theme::dim(
-                        format!("Version {}", app.version.as_deref().unwrap_or("unknown")),
+                        format!("Versione {}", app.version.as_deref().unwrap_or("sconosciuta")),
                         13.0,
                     ));
                     ui.horizontal(|ui| {
@@ -957,12 +963,12 @@ impl Uninstaller {
                             theme::badge(ui, "App Store", Color32::from_rgb(0x5a, 0xa8, 0xff));
                         }
                         if app.broken {
-                            theme::badge(ui, "Broken shortcut · the app it opened is gone", theme::WARN);
+                            theme::badge(ui, "Collegamento interrotto · l'app a cui puntava non c'è più", theme::WARN);
                         }
                         if app.package_apps > 0 {
                             theme::badge(
                                 ui,
-                                &format!("Folder · {} apps inside", app.package_apps),
+                                &format!("Cartella · contiene {} app", app.package_apps),
                                 Color32::from_rgb(0x8a, 0x5c, 0xe6),
                             );
                         }
@@ -984,24 +990,24 @@ impl Uninstaller {
                     cell(ui, "App", fmt_size(app.size));
                     cell(
                         ui,
-                        "Support files",
+                        "File di supporto",
                         format!(
                             "{} · {}",
                             fmt_size(app.leftovers.iter().map(|l| l.size).sum()),
-                            theme::plural(app.leftovers.len(), "item")
+                            theme::plural(app.leftovers.len(), "elemento")
                         ),
                     );
-                    cell(ui, "Will remove", fmt_size(app.total()));
-                    cell(ui, "Last opened", opened);
+                    cell(ui, "Da rimuovere", fmt_size(app.total()));
+                    cell(ui, "Ultima apertura", opened);
                     cell(ui, "Bundle ID", app.bundle_id.clone().unwrap_or_else(|| "—".into()));
-                    ui.label(theme::dim("Location", 12.5));
+                    ui.label(theme::dim("Posizione", 12.5));
                     if ui
                         .add(
                             egui::Label::new(theme::text(fsutil::pretty(&app.path), 13.0).underline())
                                 .truncate()
                                 .sense(egui::Sense::click()),
                         )
-                        .on_hover_text("Reveal in Finder")
+                        .on_hover_text("Mostra nel Finder")
                         .clicked()
                     {
                         fsutil::reveal(&app.path);
@@ -1012,9 +1018,9 @@ impl Uninstaller {
             ui.horizontal(|ui| {
                 let chk = &mut self.apps[i].checked;
                 let label = if *chk {
-                    format!("{}  Selected for removal", icon::CHECK_CIRCLE)
+                    format!("{}  Selezionata per la rimozione", icon::CHECK_CIRCLE)
                 } else {
-                    "Select for removal".to_string()
+                    "Seleziona per rimuoverla".to_string()
                 };
                 let fill = if *chk {
                     theme::DANGER.gamma_multiply(0.7)
@@ -1026,12 +1032,12 @@ impl Uninstaller {
                 }
             });
             ui.separator();
-            ui.label(theme::semi(format!("Related files ({})", app.leftovers.len()), 14.0));
+            ui.label(theme::semi(format!("File collegati ({})", app.leftovers.len()), 14.0));
             if app.leftovers.iter().any(|l| l.user_data) {
                 ui.label(
                     theme::dim(
                         format!(
-                            "{}  Items marked \"Your data\" (profiles, accounts, logins, saved content) are kept unless you tick them.",
+                            "{}  Gli elementi segnati \"Tuoi dati\" (profili, account, accessi, contenuti salvati) restano dove sono, a meno che tu non li spunti.",
                             icon::LOCK_SIMPLE
                         ),
                         12.0,
@@ -1040,7 +1046,7 @@ impl Uninstaller {
                 );
             }
             if app.leftovers.is_empty() {
-                ui.label(theme::dim("No support files found.", 12.5));
+                ui.label(theme::dim("Nessun file di supporto trovato.", 12.5));
                 return;
             }
             {
@@ -1056,7 +1062,7 @@ impl Uninstaller {
                             },
                         );
                         if l.user_data {
-                            theme::badge(ui, "Your data", theme::WARN);
+                            theme::badge(ui, "Tuoi dati", theme::WARN);
                         }
                         ui.with_layout(Layout::right_to_left(egui::Align::Center), |ui| {
                             ui.add_space(6.0);
@@ -1067,7 +1073,7 @@ impl Uninstaller {
                                         .truncate()
                                         .sense(egui::Sense::click()),
                                 );
-                                if r.on_hover_text("Reveal in Finder").clicked() {
+                                if r.on_hover_text("Mostra nel Finder").clicked() {
                                     fsutil::reveal(&l.path);
                                 }
                             });
@@ -1128,7 +1134,7 @@ mod tests {
     use std::fs;
 
     fn tmp(name: &str) -> PathBuf {
-        let d = std::env::temp_dir().join(format!("macsweep-apps-{name}-{}", std::process::id()));
+        let d = std::env::temp_dir().join(format!("alfred-apps-{name}-{}", std::process::id()));
         let _ = fs::remove_dir_all(&d);
         fs::create_dir_all(&d).unwrap();
         d

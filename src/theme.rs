@@ -14,7 +14,6 @@ pub mod icon {
     pub const MAGNIFYING_GLASS: &str = "\u{E30C}";
     pub const PACKAGE: &str = "\u{E390}";
     pub const GEAR_SIX: &str = "\u{E272}";
-    pub const SPARKLE: &str = "\u{E6A2}";
     pub const CHECK_CIRCLE: &str = "\u{E184}";
     pub const LOCK_SIMPLE: &str = "\u{E308}";
     pub const FILE_VIDEO: &str = "\u{EA22}";
@@ -45,6 +44,8 @@ pub mod icon {
     pub const GLOBE: &str = "\u{E288}";
     pub const ARROW_CIRCLE_UP: &str = "\u{E030}";
     pub const GAME_CONTROLLER: &str = "\u{E26E}";
+    /// Not a font glyph: Alfred's bow tie, drawn as vector shapes by [`super::glyph`].
+    pub const BOWTIE: &str = "alfred-bowtie";
 }
 
 /// Background gradient + accent for one section.
@@ -55,11 +56,15 @@ pub struct Palette {
     pub accent: Color32,
 }
 
+/// Alfred's own colours: a midnight-blue tailcoat with gold buttons.
 pub const SMART: Palette = Palette {
-    top: Color32::from_rgb(0x25, 0x12, 0x55),
-    bottom: Color32::from_rgb(0x9a, 0x2a, 0x7c),
-    accent: Color32::from_rgb(0xdf, 0x5b, 0xd4),
+    top: Color32::from_rgb(0x0c, 0x10, 0x22),
+    bottom: Color32::from_rgb(0x2c, 0x2a, 0x52),
+    accent: Color32::from_rgb(0xd8, 0xb0, 0x62),
 };
+
+/// The dark silk of the bow tie.
+pub const TUXEDO: Color32 = Color32::from_rgb(0x14, 0x15, 0x1d);
 pub const JUNK: Palette = Palette {
     top: Color32::from_rgb(0x08, 0x36, 0x38),
     bottom: Color32::from_rgb(0x15, 0x8c, 0x66),
@@ -185,7 +190,7 @@ fn map_font(path: &str) -> Option<egui::epaint::text::Blob> {
     Some(Arc::new(map))
 }
 
-/// The font chains MacSweep draws with: San Francisco in three weights,
+/// The font chains Alfred draws with: San Francisco in three weights,
 /// then the Mac's fallbacks (or egui's own fonts where those exist, i.e.
 /// on Linux), then the Phosphor icons.
 pub fn font_definitions() -> egui::FontDefinitions {
@@ -314,24 +319,36 @@ pub fn radial_glow(painter: &egui::Painter, c: Pos2, r: f32, color: Color32) {
 }
 
 /// Disc with a vertical gradient (lighter on top), like macOS buttons.
+/// A raw mesh has no anti-aliasing, so the rim gets a ring of vertices one
+/// physical pixel wide that fades to transparent: the edge comes out smooth
+/// instead of stair-stepped.
 pub fn gradient_disc(painter: &egui::Painter, c: Pos2, r: f32, top: Color32, bottom: Color32) {
-    let n = 64;
+    let feather = 1.0 / painter.ctx().pixels_per_point();
+    let n = ((r * 2.4) as usize).clamp(64, 256);
     let mut m = Mesh::default();
     m.colored_vertex(c, lerp(top, bottom, 0.5));
+    let inner_r = r - feather * 0.5;
+    let outer_r = r + feather * 0.5;
     for i in 0..=n {
         let a = i as f32 / n as f32 * TAU;
-        let p = c + vec2(a.cos(), a.sin()) * r;
+        let dir = vec2(a.cos(), a.sin());
+        let p = c + dir * inner_r;
         let t = ((p.y - (c.y - r)) / (2.0 * r)).clamp(0.0, 1.0);
-        m.colored_vertex(p, lerp(top, bottom, t));
+        let col = lerp(top, bottom, t);
+        m.colored_vertex(p, col); // 1 + 2i: inner rim
+        m.colored_vertex(c + dir * outer_r, Color32::TRANSPARENT); // 2 + 2i: feather
     }
-    for i in 1..=n as u32 {
-        m.add_triangle(0, i, i + 1);
+    for i in 0..n as u32 {
+        let (a, fa, b, fb) = (1 + 2 * i, 2 + 2 * i, 3 + 2 * i, 4 + 2 * i);
+        m.add_triangle(0, a, b);
+        m.add_triangle(a, fa, b);
+        m.add_triangle(b, fa, fb);
     }
     painter.add(Shape::mesh(m));
 }
 
 pub fn arc(painter: &egui::Painter, c: Pos2, r: f32, from: f32, to: f32, stroke: Stroke) {
-    let n = 64;
+    let n = (((to - from).abs() / TAU) * r * 2.4).clamp(24.0, 256.0) as usize;
     let pts: Vec<Pos2> = (0..=n)
         .map(|i| {
             let a = from + (to - from) * i as f32 / n as f32;
@@ -339,6 +356,50 @@ pub fn arc(painter: &egui::Painter, c: Pos2, r: f32, from: f32, to: f32, stroke:
         })
         .collect();
     painter.add(Shape::line(pts, stroke));
+}
+
+/// Text colour on a round button: the dark tuxedo on Alfred's gold,
+/// white on every other section's colour.
+pub fn on_accent(accent: Color32) -> Color32 {
+    if accent == SMART.accent { TUXEDO } else { Color32::WHITE }
+}
+
+/// Draws an icon centred on `c`: a Phosphor glyph, or Alfred's bow tie.
+/// `size` is the font size the glyph would have.
+pub fn glyph(painter: &egui::Painter, c: Pos2, glyph: &str, size: f32, color: Color32) {
+    if glyph == icon::BOWTIE {
+        bowtie(painter, c, size, if color == Color32::WHITE { TUXEDO } else { color });
+    } else {
+        painter.text(c, Align2::CENTER_CENTER, glyph, FontId::proportional(size), color);
+    }
+}
+
+/// A bow tie about `size` wide: two curved wings and a rounded knot.
+/// Built from convex polygons, which egui anti-aliases.
+pub fn bowtie(painter: &egui::Painter, c: Pos2, size: f32, color: Color32) {
+    let w = size * 0.5; // half width
+    let h = size * 0.30; // half height of a wing at its outer edge
+    let k = size * 0.11; // half width of the knot
+    let kh = size * 0.13; // half height of the knot
+    for side in [-1.0f32, 1.0] {
+        let mut pts = Vec::new();
+        // from the knot, out along the top edge, round the outer edge, back along the bottom
+        pts.push(c + vec2(side * k * 0.6, -kh * 0.55));
+        let steps = 14;
+        for i in 0..=steps {
+            let t = i as f32 / steps as f32; // 0 = top corner, 1 = bottom corner
+            let a = (t - 0.5) * std::f32::consts::PI * 0.62;
+            let bulge = a.cos() * size * 0.045;
+            pts.push(c + vec2(side * (w + bulge - (1.0 - a.cos()) * size * 0.08), (t * 2.0 - 1.0) * h));
+        }
+        pts.push(c + vec2(side * k * 0.6, kh * 0.55));
+        if side < 0.0 {
+            pts.reverse();
+        }
+        painter.add(Shape::convex_polygon(pts, color, Stroke::NONE));
+    }
+    let knot = Rect::from_center_size(c, vec2(k * 2.0, kh * 2.0));
+    painter.rect_filled(knot, CornerRadius::same((kh * 0.6) as u8), color);
 }
 
 /// Big round icon at the top of every section. `progress` draws a ring (0..1),
@@ -350,14 +411,8 @@ pub fn hero(ui: &mut Ui, glyph: &str, p: Palette, size: f32, spinning: bool, pro
     let painter = ui.painter();
     radial_glow(painter, c, r * 1.7, p.accent.gamma_multiply(0.45));
     gradient_disc(painter, c, r, lighten(p.accent, 0.35), lerp(p.accent, p.bottom, 0.35));
-    painter.circle_stroke(c, r, Stroke::new(1.0, Color32::from_white_alpha(70)));
-    painter.text(
-        c,
-        Align2::CENTER_CENTER,
-        glyph,
-        FontId::proportional(size * 0.46),
-        Color32::WHITE,
-    );
+    painter.circle_stroke(c, r - 0.5, Stroke::new(1.0, Color32::from_white_alpha(60)));
+    self::glyph(painter, c, glyph, size * 0.46, Color32::WHITE);
     if let Some(f) = progress {
         painter.circle_stroke(c, r + 12.0, Stroke::new(6.0, Color32::from_white_alpha(35)));
         let start = -TAU / 4.0;
@@ -417,7 +472,11 @@ pub fn round_button(ui: &mut Ui, label: &str, p: Palette, enabled: bool) -> Resp
         Align2::CENTER_CENTER,
         label,
         semi_font(17.0),
-        Color32::WHITE.gamma_multiply(if enabled { 1.0 } else { 0.5 }),
+        if enabled {
+            on_accent(p.accent)
+        } else {
+            Color32::WHITE.gamma_multiply(0.5)
+        },
     );
     resp
 }
@@ -481,13 +540,7 @@ pub fn icon_tile(ui: &mut Ui, glyph: &str, color: Color32, size: f32) -> Respons
         },
         Color32::from_white_alpha(22),
     );
-    painter.text(
-        rect.center(),
-        Align2::CENTER_CENTER,
-        glyph,
-        FontId::proportional(size * 0.56),
-        Color32::WHITE,
-    );
+    self::glyph(painter, rect.center(), glyph, size * 0.56, Color32::WHITE);
     resp
 }
 
@@ -531,15 +584,25 @@ pub fn centered(ui: &mut Ui, add: impl FnOnce(&mut Ui)) {
     ui.vertical_centered(add);
 }
 
-/// "1 file", "3 files".
+/// "1 elemento", "3 elementi". Words are Italian singulars; the plural comes
+/// from a small table (invariable words like "file" and "app" stay as they are).
 pub fn plural(n: usize, word: &str) -> String {
     if n == 1 {
-        format!("1 {word}")
-    } else if let Some(stem) = word.strip_suffix('y').filter(|s| !s.ends_with(['a', 'e', 'o', 'u'])) {
-        format!("{n} {stem}ies")
-    } else {
-        format!("{n} {word}s")
+        return format!("1 {word}");
     }
+    let many = match word {
+        "elemento" => "elementi",
+        "elemento in background" => "elementi in background",
+        "profilo" => "profili",
+        "sito" => "siti",
+        "gruppo" => "gruppi",
+        "duplicato" => "duplicati",
+        "copia in più" => "copie in più",
+        "riga selezionata" => "righe selezionate",
+        "giorno" => "giorni",
+        other => other,
+    };
+    format!("{n} {many}")
 }
 
 #[cfg(test)]
@@ -547,10 +610,11 @@ mod tests {
     #[test]
     fn plurals_read_naturally() {
         assert_eq!(super::plural(1, "file"), "1 file");
-        assert_eq!(super::plural(3, "file"), "3 files");
-        assert_eq!(super::plural(0, "item"), "0 items");
-        assert_eq!(super::plural(2, "extra copy"), "2 extra copies");
-        assert_eq!(super::plural(2, "day"), "2 days");
+        assert_eq!(super::plural(3, "file"), "3 file");
+        assert_eq!(super::plural(0, "elemento"), "0 elementi");
+        assert_eq!(super::plural(2, "copia in più"), "2 copie in più");
+        assert_eq!(super::plural(1, "app"), "1 app");
+        assert_eq!(super::plural(4, "profilo"), "4 profili");
     }
 }
 
@@ -592,7 +656,7 @@ pub fn confirm(ui: &mut Ui, title: &str, sub: &str, warn: Option<&str>, action: 
         out = match centered_pills(
             ui,
             &[
-                ("Cancel".to_string(), Color32::from_white_alpha(35)),
+                ("Annulla".to_string(), Color32::from_white_alpha(35)),
                 (action.to_string(), DANGER),
             ],
         ) {
@@ -661,7 +725,7 @@ mod font_tests {
     }
 
     /// On a Mac, text uses San Francisco, then the Mac's own fallbacks, and
-    /// between them every character MacSweep's interface draws, plus
+    /// between them every character Alfred's interface draws, plus
     /// file names in other scripts, has a glyph.
     #[cfg(target_os = "macos")]
     #[test]

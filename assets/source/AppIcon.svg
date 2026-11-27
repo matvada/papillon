@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <!-- Alfred: a butler's tuxedo front, flat. Original artwork for this app. -->
+  <defs>
+    <clipPath id="sq">
+      <rect x="100" y="100" width="824" height="824" rx="185" ry="185"/>
+    </clipPath>
+  </defs>
+
+  <g clip-path="url(#sq)">
+    <!-- background -->
+    <rect x="100" y="100" width="824" height="824" fill="#4a4687"/>
+    <!-- shirt: the V of a tuxedo -->
+    <path d="M286 270 L738 270 L512 800 Z" fill="#ffffff"/>
+    <!-- lapels -->
+    <path d="M100 340 C 170 310, 230 286, 286 270 L 512 800 L 512 924 L 100 924 Z" fill="#24264a"/>
+    <path d="M924 340 C 854 310, 794 286, 738 270 L 512 800 L 512 924 L 924 924 Z" fill="#24264a"/>
+    <!-- shirt studs and jacket button -->
+    <circle cx="512" cy="565" r="15" fill="#d8b062"/>
+    <circle cx="512" cy="665" r="15" fill="#d8b062"/>
+    <circle cx="512" cy="852" r="22" fill="#d8b062"/>
+  </g>
+
+  <!-- bow tie -->
+  <g transform="translate(512 400) scale(0.84) translate(-512 -400)">
+  <path d="M512 400 C 466 372, 398 326, 322 312 C 296 308, 288 322, 288 400 C 288 478, 296 492, 322 488 C 398 474, 466 428, 512 400 Z" fill="#0f1019"/>
+  <path d="M512 400 C 558 372, 626 326, 702 312 C 728 308, 736 322, 736 400 C 736 478, 728 492, 702 488 C 626 474, 558 428, 512 400 Z" fill="#0f1019"/>
+  <rect x="470" y="358" width="84" height="84" rx="26" fill="#d8b062"/>
+  </g>
+
+  <!-- gold sparkle: the cleaning -->
+  <path d="M770 176 C 778 224, 790 236, 838 244 C 790 252, 778 264, 770 312 C 762 264, 750 252, 702 244 C 750 236, 762 224, 770 176 Z" fill="#d8b062"/>
+  <path d="M852 304 C 856 326, 862 332, 884 336 C 862 340, 856 346, 852 368 C 848 346, 842 340, 820 336 C 842 332, 848 326, 852 304 Z" fill="#d8b062"/>
+</svg>

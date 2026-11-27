@@ -71,10 +71,10 @@ pub enum Thermal {
 impl Thermal {
     pub fn label(self) -> &'static str {
         match self {
-            Thermal::Nominal => "Normal",
-            Thermal::Fair => "Warm",
-            Thermal::Serious => "Hot: performance reduced",
-            Thermal::Critical => "Critical: performance heavily reduced",
+            Thermal::Nominal => "Normale",
+            Thermal::Fair => "Caldo",
+            Thermal::Serious => "Molto caldo: prestazioni ridotte",
+            Thermal::Critical => "Critico: prestazioni molto ridotte",
         }
     }
 }
@@ -197,11 +197,11 @@ pub fn fmt_uptime(secs: u64) -> String {
     match (d, h) {
         (0, 0) => format!("{m} min"),
         (0, _) => format!("{h} h {m} min"),
-        _ => format!("{d} d {h} h"),
+        _ => format!("{d} g {h} h"),
     }
 }
 
-/// Key–value lines for `MacSweep --health-report`, used by the validation
+/// Key–value lines for `Alfred --health-report`, used by the validation
 /// script to compare our values with Apple's tools.
 pub fn report(h: &Health) -> String {
     let mut out = Vec::new();
@@ -404,9 +404,9 @@ mod mac {
             thermal,
             ram_used: Some(sampler.ram_used()).filter(|&v| v > 0),
             pressure: Some(match stats::pressure() {
-                stats::Pressure::Normal => "Normal",
-                stats::Pressure::Warning => "High",
-                stats::Pressure::Critical => "Critical",
+                stats::Pressure::Normal => "normale",
+                stats::Pressure::Warning => "alta",
+                stats::Pressure::Critical => "critica",
             }),
             swap_used: swap.map(|s| s.used),
             swap_total: swap.map(|s| s.total),

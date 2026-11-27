@@ -358,7 +358,9 @@ fn remove(plan: Vec<(u64, Vec<(PathBuf, Option<SystemTime>)>, Vec<PathBuf>)>) ->
     let n = gone.len();
     let freed: u64 = gone.iter().sum();
     if skipped > 0 && err.is_none() {
-        err = Some(format!("{skipped} file(s) changed since the scan and were left alone."));
+        err = Some(format!(
+            "{skipped} file modificati dopo la scansione sono stati lasciati dove sono."
+        ));
     }
     (n, freed, err)
 }
@@ -422,16 +424,19 @@ impl Dupes {
         if let Some(job) = &self.scan {
             let (title, sub) = if self.state.stage.load(Ordering::Relaxed) == 0 {
                 (
-                    "Listing your files…",
-                    format!("{} checked", crate::theme::plural(job.progress(), "file")),
+                    "Elenco i tuoi file…",
+                    format!("Controllati: {}", crate::theme::plural(job.progress(), "file")),
                 )
             } else {
-                ("Comparing file contents…", format!("{} candidates hashed", job.progress()))
+                (
+                    "Confronto i contenuti dei file…",
+                    format!("Candidati analizzati: {}", job.progress()),
+                )
             };
             busy_screen(ui, p, icon::COPY, title, &sub);
             theme::centered(ui, |ui| {
                 ui.add_space(14.0);
-                if theme::pill(ui, format!("{}  Stop", icon::STOP), Color32::from_white_alpha(40)).clicked() {
+                if theme::pill(ui, format!("{}  Ferma", icon::STOP), Color32::from_white_alpha(40)).clicked() {
                     job.stop();
                     self.partial = true;
                 }
@@ -443,19 +448,23 @@ impl Dupes {
                 ui,
                 p,
                 icon::TRASH,
-                "Moving duplicates to the Trash…",
-                "Finder may ask for your password.",
+                "Sposto i duplicati nel Cestino…",
+                "Il Finder potrebbe chiederti la password.",
             );
             return;
         }
         if let Some((n, freed, err)) = &self.done {
             let sub = err
                 .clone()
-                .unwrap_or_else(|| "One copy of each file was kept. Empty the Trash to get the space back.".into());
+                .unwrap_or_else(|| "Di ogni file è stata tenuta una copia. Svuota il Cestino per recuperare lo spazio.".into());
             if done_screen(
                 ui,
                 p,
-                &format!("{} · {} moved to Trash", theme::plural(*n, "duplicate"), fmt_size(*freed)),
+                &format!(
+                    "{} · {} spostati nel Cestino",
+                    theme::plural(*n, "duplicato"),
+                    fmt_size(*freed)
+                ),
                 &sub,
             ) {
                 self.done = None;
@@ -474,9 +483,9 @@ impl Dupes {
             ui.add_space(ui.available_height() * 0.08);
             theme::hero(ui, icon::COPY, p, 150.0, false, None);
             ui.add_space(10.0);
-            ui.label(theme::bold("Duplicates", 30.0));
+            ui.label(theme::bold("Duplicati", 30.0));
             ui.label(theme::dim(
-                "Find identical copies of files in Desktop, Documents, Downloads,\nPictures, Movies and Music. Files are matched by content, not by name,\nand one copy is always kept.",
+                "Trova le copie identiche dei file in Scrivania, Documenti, Download,\nImmagini, Filmati e Musica. Il confronto è sul contenuto, non sul nome,\ne una copia viene sempre tenuta.",
                 15.0,
             ));
             ui.add_space(16.0);
@@ -495,13 +504,13 @@ impl Dupes {
                 }
             });
             ui.add_space(16.0);
-            if theme::round_button(ui, "Scan", p, true).clicked() {
+            if theme::round_button(ui, "Scansiona", p, true).clicked() {
                 self.start(ctx);
             }
             ui.add_space(8.0);
             ui.label(theme::dim(
                 format!(
-                    "{}  Photos and Music libraries, app data and iCloud-only files are never touched.",
+                    "{}  Librerie di Foto e Musica, dati delle app e file solo su iCloud non vengono mai toccati.",
                     icon::LOCK_SIMPLE
                 ),
                 12.5,
@@ -518,16 +527,16 @@ impl Dupes {
                 ui.label(theme::bold(fmt_size(wasted), 28.0));
                 ui.label(theme::dim(
                     format!(
-                        "taken up by {} in {}",
-                        theme::plural(copies, "extra copy"),
-                        theme::plural(self.groups.len(), "group")
+                        "occupati da {} in {}",
+                        theme::plural(copies, "copia in più"),
+                        theme::plural(self.groups.len(), "gruppo")
                     ),
                     13.5,
                 ));
                 if self.partial {
                     ui.label(
                         theme::text(
-                            format!("{}  Scan stopped early — results are incomplete", icon::WARNING),
+                            format!("{}  Scansione interrotta: i risultati sono incompleti", icon::WARNING),
                             12.0,
                         )
                         .color(theme::WARN),
@@ -537,15 +546,15 @@ impl Dupes {
             ui.with_layout(Layout::right_to_left(egui::Align::Center), |ui| {
                 if theme::pill(
                     ui,
-                    format!("{}  Scan again", icon::ARROW_CLOCKWISE),
+                    format!("{}  Scansiona di nuovo", icon::ARROW_CLOCKWISE),
                     Color32::from_white_alpha(35),
                 )
                 .clicked()
                 {
                     self.start(ctx);
                 }
-                if theme::pill(ui, "Change size", Color32::from_white_alpha(18))
-                    .on_hover_text("Pick a different minimum file size")
+                if theme::pill(ui, "Cambia dimensione", Color32::from_white_alpha(18))
+                    .on_hover_text("Scegli un'altra dimensione minima dei file")
                     .clicked()
                 {
                     self.scanned = false;
@@ -559,25 +568,25 @@ impl Dupes {
         // Selection tools on their own row so they never crowd the title.
         if !self.groups.is_empty() {
             ui.horizontal(|ui| {
-                if theme::pill(ui, "Select all extra copies", Color32::from_white_alpha(35)).clicked() {
+                if theme::pill(ui, "Seleziona tutte le copie in più", Color32::from_white_alpha(35)).clicked() {
                     let keep = self.keep;
                     self.groups.iter_mut().for_each(|g| Self::select_group(g, keep));
                     self.confirm = false;
                 }
                 let any = self.groups.iter().any(|g| g.files.iter().any(|f| f.remove));
-                if any && theme::pill(ui, "Clear selection", Color32::from_white_alpha(18)).clicked() {
+                if any && theme::pill(ui, "Annulla selezione", Color32::from_white_alpha(18)).clicked() {
                     self.groups.iter_mut().for_each(Self::clear_group);
                     self.confirm = false;
                 }
                 ui.with_layout(Layout::right_to_left(egui::Align::Center), |ui| {
-                    for (label, k) in [("Newest", Keep::Newest), ("Oldest", Keep::Oldest)] {
+                    for (label, k) in [("Più recente", Keep::Newest), ("Più vecchia", Keep::Oldest)] {
                         let fill = if self.keep == k {
                             Color32::from_white_alpha(70)
                         } else {
                             Color32::from_white_alpha(18)
                         };
                         if theme::pill(ui, label, fill)
-                            .on_hover_text("Which copy stays when you tick a whole group")
+                            .on_hover_text("Quale copia resta quando selezioni un gruppo intero")
                             .clicked()
                         {
                             self.keep = k;
@@ -585,7 +594,7 @@ impl Dupes {
                             self.confirm = false;
                         }
                     }
-                    ui.label(theme::dim("Keep the", 12.5));
+                    ui.label(theme::dim("Tieni la copia", 12.5));
                 });
             });
             ui.add_space(8.0);
@@ -595,8 +604,11 @@ impl Dupes {
             theme::centered(ui, |ui| {
                 ui.add_space(80.0);
                 ui.label(theme::ic(icon::CHECK_CIRCLE, 48.0));
-                ui.label(theme::semi("No duplicates found", 18.0));
-                ui.label(theme::dim("Your folders don't contain identical copies at this size.", 13.5));
+                ui.label(theme::semi("Nessun duplicato trovato", 18.0));
+                ui.label(theme::dim(
+                    "Nelle tue cartelle non ci sono copie identiche di questa dimensione.",
+                    13.5,
+                ));
             });
             return;
         }
@@ -616,14 +628,13 @@ impl Dupes {
                     if self.confirm {
                         let answer = theme::confirm(
                             ui,
-                            &format!("Move {} ({}) to the Trash?", theme::plural(n, "file"), fmt_size(bytes)),
+                            &format!("Spostare {} ({}) nel Cestino?", theme::plural(n, "file"), fmt_size(bytes)),
                             &format!(
-                                "From {}. One copy of each file is kept, and you can put {} back from the Trash.",
-                                theme::plural(groups_n, "group"),
-                                if n == 1 { "it" } else { "them" }
+                                "Da {}. Di ogni file resta una copia e puoi recuperare il resto dal Cestino.",
+                                theme::plural(groups_n, "gruppo")
                             ),
                             None,
-                            &format!("{}  Move {n} to Trash", icon::TRASH),
+                            &format!("{}  Sposta {n} nel Cestino", icon::TRASH),
                         );
                         match answer {
                             Some(true) => {
@@ -649,18 +660,19 @@ impl Dupes {
                             None => {}
                         }
                     } else {
-                        if theme::round_button(ui, "Remove", p, n > 0).clicked() {
+                        if theme::round_button(ui, "Rimuovi", p, n > 0).clicked() {
                             self.confirm = true;
                         }
                         let msg = if !self.note.is_empty() {
                             self.note.clone()
                         } else if n == 0 {
-                            "Nothing selected. Tick a group, a single copy, or \"Select all extra copies\".".to_string()
+                            "Nessuna selezione. Spunta un gruppo, una singola copia o \"Seleziona tutte le copie in più\"."
+                                .to_string()
                         } else {
                             format!(
-                                "{} from {} selected · {}",
+                                "Selezionati {} da {} · {}",
                                 theme::plural(n, "file"),
-                                theme::plural(groups_n, "group"),
+                                theme::plural(groups_n, "gruppo"),
                                 fmt_size(bytes)
                             )
                         };
@@ -689,7 +701,11 @@ impl Dupes {
                             let r = theme::row(ui, row_h - 6.0, self.focus == i, |ui| {
                                 let mut on = picked > 0;
                                 let cb = egui::Checkbox::new(&mut on, "").indeterminate(picked > 0 && picked + 1 < count);
-                                if ui.add(cb).on_hover_text("Select this group's extra copies").changed() {
+                                if ui
+                                    .add(cb)
+                                    .on_hover_text("Seleziona le copie in più di questo gruppo")
+                                    .changed()
+                                {
                                     toggled = true;
                                     if on {
                                         Self::select_group(g, keep);
@@ -703,7 +719,7 @@ impl Dupes {
                                     ui.with_layout(Layout::top_down(egui::Align::Min), |ui| {
                                         ui.add_space(6.0);
                                         ui.add(egui::Label::new(theme::semi(name, 13.5)).truncate());
-                                        ui.label(theme::dim(format!("{count} copies"), 11.5));
+                                        ui.label(theme::dim(format!("{count} copie"), 11.5));
                                     });
                                 });
                             });
@@ -730,14 +746,14 @@ impl Dupes {
                 ui.vertical(|ui| {
                     ui.add(egui::Label::new(theme::bold(g.name(), 19.0)).truncate());
                     ui.label(theme::dim(
-                        format!("{} copies of {} each · identical contents", g.files.len(), fmt_size(g.size)),
+                        format!("{} copie da {} l'una · contenuto identico", g.files.len(), fmt_size(g.size)),
                         12.5,
                     ));
                 });
             });
             ui.add_space(4.0);
             ui.label(theme::dim(
-                "Matched by content, not by name. Preview a copy before removing it. Ticked copies go to the Trash; one is always kept.",
+                "Confronto per contenuto, non per nome. Guarda l'anteprima prima di rimuovere. Le copie spuntate vanno nel Cestino; una resta sempre.",
                 12.0,
             ));
             ui.separator();
@@ -755,9 +771,9 @@ impl Dupes {
                             blocked = true;
                         }
                         let (tag, color) = if f.remove {
-                            ("Remove", theme::DANGER)
+                            ("Rimuovi", theme::DANGER)
                         } else {
-                            ("Keep", Color32::from_rgb(0x34, 0xd9, 0x9a))
+                            ("Tieni", Color32::from_rgb(0x34, 0xd9, 0x9a))
                         };
                         theme::badge(ui, tag, color);
                         ui.with_layout(Layout::right_to_left(egui::Align::Center), |ui| {
@@ -773,8 +789,8 @@ impl Dupes {
                         ui.add_space(30.0);
                         if theme::mini_button(
                             ui,
-                            format!("{}  Preview", icon::EYE),
-                            "Quick Look preview, like pressing Space in Finder",
+                            format!("{}  Anteprima", icon::EYE),
+                            "Anteprima Quick Look, come premere Spazio nel Finder",
                         )
                         .clicked()
                         {
@@ -782,8 +798,8 @@ impl Dupes {
                         }
                         if theme::mini_button(
                             ui,
-                            format!("{}  Show in Finder", icon::FOLDER_OPEN),
-                            "Open the folder with this file selected",
+                            format!("{}  Mostra nel Finder", icon::FOLDER_OPEN),
+                            "Apre la cartella con questo file selezionato",
                         )
                         .clicked()
                         {
@@ -798,7 +814,7 @@ impl Dupes {
             });
         });
         if blocked {
-            self.note = "At least one copy of each file is always kept.".into();
+            self.note = "Di ogni file resta sempre almeno una copia.".into();
         }
         if changed {
             self.confirm = false;
@@ -812,7 +828,7 @@ mod tests {
     use std::fs;
 
     fn tmp(name: &str) -> PathBuf {
-        let d = std::env::temp_dir().join(format!("macsweep-dupes-{name}-{}", std::process::id()));
+        let d = std::env::temp_dir().join(format!("alfred-dupes-{name}-{}", std::process::id()));
         let _ = fs::remove_dir_all(&d);
         fs::create_dir_all(&d).unwrap();
         d

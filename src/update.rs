@@ -1,15 +1,15 @@
 //! "A new version is available": one question to GitHub at launch.
 //!
-//! MacSweep asks GitHub for the newest published release and compares it
+//! Alfred asks GitHub for the newest published release and compares it
 //! with its own version. Nothing about the Mac or the user is sent; it is
 //! the same request a browser makes when you open the Releases page. It
-//! uses macOS's own curl, so MacSweep needs no networking library.
+//! uses macOS's own curl, so Alfred needs no networking library.
 //!
 //! To turn it off, create this empty file:
-//! `~/Library/Application Support/MacSweep/no-update-check`
+//! `~/Library/Application Support/Alfred/no-update-check`
 use crate::fsutil;
 
-const LATEST: &str = "https://api.github.com/repos/nihal4/macsweep/releases/latest";
+const LATEST: &str = "https://api.github.com/repos/matvada/alfred/releases/latest";
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Release {
@@ -46,7 +46,7 @@ pub fn parse(json: &str) -> Option<Release> {
     let tag = v.get("tag_name")?.as_str()?;
     let url = v.get("html_url")?.as_str()?;
     // Only ever open our own release pages.
-    if !url.starts_with("https://github.com/nihal4/macsweep/releases/") {
+    if !url.starts_with("https://github.com/matvada/alfred/releases/") {
         return None;
     }
     parse_version(tag)?;
@@ -58,12 +58,12 @@ pub fn parse(json: &str) -> Option<Release> {
 
 fn turned_off() -> bool {
     fsutil::home()
-        .join("Library/Application Support/MacSweep/no-update-check")
+        .join("Library/Application Support/Alfred/no-update-check")
         .exists()
 }
 
 /// Asks GitHub once. Returns the release only if it's newer than this
-/// copy of MacSweep. Any failure (offline, rate limit) is silent.
+/// copy of Alfred. Any failure (offline, rate limit) is silent.
 pub fn check() -> Option<Release> {
     if turned_off() {
         return None;
@@ -80,7 +80,7 @@ pub fn check() -> Option<Release> {
             "--header",
             "Accept: application/vnd.github+json",
             "--user-agent",
-            concat!("MacSweep/", env!("CARGO_PKG_VERSION")),
+            concat!("Alfred/", env!("CARGO_PKG_VERSION")),
             LATEST,
         ])
         .output()
@@ -110,13 +110,13 @@ mod tests {
     #[test]
     fn reads_githubs_latest_release() {
         // Shaped like GitHub's real answer for this repository.
-        let json = r#"{"tag_name":"v0.4.0","html_url":"https://github.com/nihal4/macsweep/releases/tag/v0.4.0",
-                       "draft":false,"prerelease":false,"assets":[{"name":"MacSweep-0.4.0.zip"}]}"#;
+        let json = r#"{"tag_name":"v0.4.0","html_url":"https://github.com/matvada/alfred/releases/tag/v0.4.0",
+                       "draft":false,"prerelease":false,"assets":[{"name":"Alfred-0.4.0.zip"}]}"#;
         assert_eq!(
             parse(json),
             Some(Release {
                 version: "0.4.0".into(),
-                url: "https://github.com/nihal4/macsweep/releases/tag/v0.4.0".into()
+                url: "https://github.com/matvada/alfred/releases/tag/v0.4.0".into()
             })
         );
     }
@@ -125,7 +125,7 @@ mod tests {
     fn ignores_anything_odd() {
         let other_site = r#"{"tag_name":"v9.0.0","html_url":"https://evil.example/x","draft":false,"prerelease":false}"#;
         assert_eq!(parse(other_site), None);
-        let pre = r#"{"tag_name":"v0.4.0","html_url":"https://github.com/nihal4/macsweep/releases/tag/v0.4.0","draft":false,"prerelease":true}"#;
+        let pre = r#"{"tag_name":"v0.4.0","html_url":"https://github.com/matvada/alfred/releases/tag/v0.4.0","draft":false,"prerelease":true}"#;
         assert_eq!(parse(pre), None);
         assert_eq!(parse(r#"{"message":"API rate limit exceeded"}"#), None);
         assert_eq!(parse("not json"), None);

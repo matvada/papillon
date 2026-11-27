@@ -1,13 +1,16 @@
-//! Shared by MacSweep and the menu-bar helper, so the two can't drift apart:
+//! Shared by Alfred and the menu-bar helper, so the two can't drift apart:
 //! the helper's launchd label, the settings-changed notification, and the
 //! settings file format.
 
 /// launchd label of the helper's login item.
-pub const LABEL: &str = "com.nihal.macsweep.monitor";
-/// Darwin notification MacSweep posts after saving new settings.
-pub const RELOAD: &str = "com.nihal.macsweep.monitor.reload";
+pub const LABEL: &str = "com.matvada.alfred.monitor";
+/// Darwin notification Alfred posts after saving new settings.
+pub const RELOAD: &str = "com.matvada.alfred.monitor.reload";
 /// Settings file, relative to the home folder.
-pub const CONF: &str = "Library/Application Support/MacSweep/monitor.conf";
+pub const CONF: &str = "Library/Application Support/Alfred/monitor.conf";
+/// The dashboard writes a section name here ("junk", "health"…) before
+/// opening Alfred; Alfred reads it, deletes it and shows that section.
+pub const OPEN_PANE: &str = "Library/Application Support/Alfred/open-pane";
 
 /// What the menu bar shows, saved as `key=value` lines.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -21,11 +24,12 @@ pub struct Config {
 
 impl Default for Config {
     fn default() -> Self {
+        // Like CleanMyMac: just the icon in the menu bar, numbers on request.
         Self {
-            cpu: true,
-            ram: true,
-            disk: true,
-            interval: 1,
+            cpu: false,
+            ram: false,
+            disk: false,
+            interval: 2,
         }
     }
 }
@@ -84,7 +88,7 @@ mod tests {
         assert_eq!(Config::parse(&c.render()), c);
         assert_eq!(Config::parse(""), Config::default());
         assert_eq!(Config::parse("interval=0").interval, 1, "never faster than once a second");
-        assert_eq!(Config::parse("interval=abc").interval, 1);
+        assert_eq!(Config::parse("interval=abc").interval, 2, "broken values keep the default");
         assert_eq!(Config::parse("cpu=0\ngarbage\nram=1").cpu, false);
     }
 

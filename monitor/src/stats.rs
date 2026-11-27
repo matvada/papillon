@@ -20,9 +20,9 @@ impl Pressure {
     }
     pub fn label(self) -> &'static str {
         match self {
-            Self::Normal => "Normal",
-            Self::Warning => "High",
-            Self::Critical => "Critical",
+            Self::Normal => "normale",
+            Self::Warning => "alta",
+            Self::Critical => "critica",
         }
     }
 }
@@ -58,11 +58,11 @@ pub fn cpu_percent(prev: [u64; 4], now: [u64; 4]) -> f64 {
     (d[0] + d[1] + d[3]) as f64 * 100.0 / total as f64
 }
 
-/// Decimal units, like Finder.
+/// Decimal units, like Finder (Italian decimal comma).
 pub fn fmt_bytes(b: u64) -> String {
     let b = b as f64;
     if b >= 1e12 {
-        format!("{:.1} TB", b / 1e12)
+        format!("{:.1} TB", b / 1e12).replace('.', ",")
     } else if b >= 1e9 {
         format!("{:.0} GB", b / 1e9)
     } else {
@@ -85,16 +85,113 @@ pub fn title(c: &Config, cpu: f64, ram_used: u64, ram_total: u64, disk_free: Opt
         let mark = if p == Pressure::Normal { "" } else { " ⚠︎" };
         parts.push(format!("RAM {pct:.0}%{mark}"));
     }
-    if c.disk {
-        if let Some(f) = disk_free {
-            parts.push(format!("{} free", fmt_bytes(f)));
+    if c.disk
+        && let Some(f) = disk_free
+    {
+        parts.push(format!("{} liberi", fmt_bytes(f)));
+    }
+    // Nothing chosen: the bow tie alone.
+    parts.join("  ")
+}
+
+/// Network speed, e.g. "850 KB/s", "1,2 MB/s".
+pub fn fmt_rate(bytes_per_sec: f64) -> String {
+    let b = bytes_per_sec.max(0.0);
+    if b >= 1e9 {
+        format!("{:.1} GB/s", b / 1e9).replace('.', ",")
+    } else if b >= 1e6 {
+        format!("{:.1} MB/s", b / 1e6).replace('.', ",")
+    } else {
+        format!("{:.0} KB/s", b / 1e3)
+    }
+}
+
+/// The battery as `pmset -g batt` reports it.
+#[derive(Clone, Debug, PartialEq, Default)]
+pub struct Battery {
+    pub pct: u32,
+    pub charging: bool,
+    pub on_ac: bool,
+    /// "4:12" when macOS has an estimate.
+    pub remaining: Option<String>,
+}
+
+impl Battery {
+    /// "In carica · 1:02 al pieno", "A batteria · 4:12 rimanenti"…
+    pub fn caption(&self) -> String {
+        match (self.on_ac, self.charging, &self.remaining) {
+            (_, true, Some(r)) => format!("In carica · {r} al pieno"),
+            (_, true, None) => "In carica".into(),
+            (true, false, _) if self.pct >= 95 => "Carica completa".into(),
+            (true, false, _) => "Collegato, non in carica".into(),
+            (false, _, Some(r)) => format!("A batteria · {r} rimanenti"),
+            (false, _, None) => "A batteria".into(),
         }
     }
-    if parts.is_empty() {
-        "MacSweep".into()
-    } else {
-        parts.join("  ")
+}
+
+/// Reads `pmset -g batt`. None on a Mac without a battery.
+pub fn parse_pmset(text: &str) -> Option<Battery> {
+    let on_ac = text.contains("'AC Power'");
+    let line = text.lines().find(|l| l.contains("InternalBattery"))?;
+    let after = line.split_once('\t').map_or(line, |(_, r)| r);
+    let pct = after.split('%').next()?.trim().rsplit(' ').next()?.parse().ok()?;
+    let fields: Vec<&str> = after.split(';').map(str::trim).collect();
+    let state = fields.get(1).copied().unwrap_or("");
+    let charging = state == "charging";
+    let remaining = fields
+        .get(2)
+        .and_then(|f| f.split_whitespace().next())
+        .filter(|t| t.contains(':') && *t != "0:00")
+        .map(str::to_string);
+    Some(Battery {
+        pct,
+        charging,
+        on_ac,
+        remaining,
+    })
+}
+
+/// Everything the dashboard's header judges the Mac by.
+#[derive(Clone, Debug, Default)]
+pub struct Snapshot {
+    pub cpu: f64,
+    pub pressure: Option<Pressure>,
+    pub disk_free: Option<u64>,
+    pub disk_total: Option<u64>,
+    pub trash: Option<u64>,
+    pub battery: Option<Battery>,
+}
+
+/// What deserves attention, most important first. Empty: all is well.
+pub fn issues(s: &Snapshot) -> Vec<String> {
+    let mut v = Vec::new();
+    if let (Some(f), Some(t)) = (s.disk_free, s.disk_total)
+        && t > 0
+        && (f as f64) < t as f64 * 0.10
+    {
+        v.push(format!("Disco quasi pieno: {} liberi", fmt_bytes(f)));
     }
+    match s.pressure {
+        Some(Pressure::Critical) => v.push("Memoria sotto forte pressione".into()),
+        Some(Pressure::Warning) => v.push("Memoria sotto pressione".into()),
+        _ => {}
+    }
+    if let Some(b) = &s.battery
+        && !b.on_ac
+        && b.pct <= 15
+    {
+        v.push(format!("Batteria al {}%", b.pct));
+    }
+    if s.cpu >= 90.0 {
+        v.push("Processore molto occupato".into());
+    }
+    if let Some(t) = s.trash
+        && t >= 1_000_000_000
+    {
+        v.push(format!("Nel Cestino ci sono {}", fmt_bytes(t)));
+    }
+    v
 }
 
 #[cfg(target_os = "macos")]
@@ -258,6 +355,58 @@ mod mac {
         footprint(unsafe { libc::getpid() }).unwrap_or(0)
     }
 
+    /// Bytes received and sent since boot by the Wi-Fi and Ethernet ports
+    /// ("en*"; VPN tunnels would count the same traffic twice).
+    pub fn net_totals() -> Option<(u64, u64)> {
+        let mut ifap: *mut libc::ifaddrs = std::ptr::null_mut();
+        if unsafe { libc::getifaddrs(&mut ifap) } != 0 {
+            return None;
+        }
+        let (mut rx, mut tx) = (0u64, 0u64);
+        let mut p = ifap;
+        while !p.is_null() {
+            let a = unsafe { &*p };
+            let link = !a.ifa_addr.is_null() && i32::from(unsafe { (*a.ifa_addr).sa_family }) == libc::AF_LINK;
+            if link && !a.ifa_data.is_null() && a.ifa_flags & libc::IFF_UP as u32 != 0 {
+                let name = unsafe { std::ffi::CStr::from_ptr(a.ifa_name) }.to_bytes();
+                if name.starts_with(b"en") {
+                    let d = unsafe { &*(a.ifa_data as *const libc::if_data) };
+                    rx += u64::from(d.ifi_ibytes);
+                    tx += u64::from(d.ifi_obytes);
+                }
+            }
+            p = a.ifa_next;
+        }
+        unsafe { libc::freeifaddrs(ifap) };
+        Some((rx, tx))
+    }
+
+    /// The battery, read only while the dashboard is open.
+    pub fn battery() -> Option<super::Battery> {
+        let out = std::process::Command::new("/usr/bin/pmset")
+            .args(["-g", "batt"])
+            .output()
+            .ok()?;
+        super::parse_pmset(&String::from_utf8_lossy(&out.stdout))
+    }
+
+    /// Size of the Trash. None if macOS doesn't let the helper look inside
+    /// (it needs Full Disk Access for that).
+    pub fn trash_size(trash: &std::path::Path) -> Option<u64> {
+        fn walk(dir: &std::path::Path, depth: u32) -> u64 {
+            let Ok(rd) = std::fs::read_dir(dir) else { return 0 };
+            rd.flatten()
+                .map(|e| match e.metadata() {
+                    Ok(m) if m.is_dir() && depth < 64 => walk(&e.path(), depth + 1),
+                    Ok(m) => m.len(),
+                    Err(_) => 0,
+                })
+                .sum()
+        }
+        std::fs::read_dir(trash).ok()?;
+        Some(walk(trash, 0))
+    }
+
     fn sysctl_u64(name: &str) -> Option<u64> {
         let c = CString::new(name).ok()?;
         let mut buf = [0u8; 8];
@@ -299,7 +448,12 @@ mod tests {
 
     #[test]
     fn menu_bar_text_follows_the_settings() {
-        let all = Config::default();
+        let all = Config {
+            cpu: true,
+            ram: true,
+            disk: true,
+            interval: 1,
+        };
         let t = title(
             &all,
             12.4,
@@ -308,7 +462,7 @@ mod tests {
             Some(120_000_000_000),
             Pressure::Normal,
         );
-        assert_eq!(t, "CPU 12%  RAM 50%  120 GB free");
+        assert_eq!(t, "CPU 12%  RAM 50%  120 GB liberi");
         let t = title(&all, 3.0, 15_000_000_000, 16_000_000_000, None, Pressure::Warning);
         assert_eq!(t, "CPU 3%  RAM 94% ⚠︎");
         let none = Config {
@@ -317,6 +471,39 @@ mod tests {
             disk: false,
             interval: 1,
         };
-        assert_eq!(title(&none, 0.0, 0, 0, None, Pressure::Normal), "MacSweep");
+        assert_eq!(title(&none, 0.0, 0, 0, None, Pressure::Normal), "");
+    }
+
+    #[test]
+    fn battery_is_read_from_pmset() {
+        let on_batt = "Now drawing from 'Battery Power'\n -InternalBattery-0 (id=4653155)\t87%; discharging; 4:12 remaining present: true\n";
+        let b = parse_pmset(on_batt).unwrap();
+        assert_eq!((b.pct, b.charging, b.on_ac), (87, false, false));
+        assert_eq!(b.caption(), "A batteria · 4:12 rimanenti");
+        let charging = "Now drawing from 'AC Power'\n -InternalBattery-0 (id=1)\t55%; charging; 1:02 remaining present: true\n";
+        assert_eq!(parse_pmset(charging).unwrap().caption(), "In carica · 1:02 al pieno");
+        let full = "Now drawing from 'AC Power'\n -InternalBattery-0 (id=1)\t100%; charged; 0:00 remaining present: true\n";
+        assert_eq!(parse_pmset(full).unwrap().caption(), "Carica completa");
+        let no_est =
+            "Now drawing from 'Battery Power'\n -InternalBattery-0 (id=1)\t40%; discharging; (no estimate) present: true\n";
+        assert_eq!(parse_pmset(no_est).unwrap().remaining, None);
+        assert_eq!(parse_pmset("Now drawing from 'AC Power'\n"), None, "desktop Macs");
+    }
+
+    #[test]
+    fn header_lists_what_needs_attention() {
+        assert!(issues(&Snapshot::default()).is_empty());
+        let s = Snapshot {
+            disk_free: Some(20_000_000_000),
+            disk_total: Some(500_000_000_000),
+            pressure: Some(Pressure::Warning),
+            trash: Some(3_000_000_000),
+            ..Default::default()
+        };
+        let v = issues(&s);
+        assert_eq!(v.len(), 3);
+        assert!(v[0].starts_with("Disco quasi pieno"));
+        assert_eq!(fmt_rate(1_234_567.0), "1,2 MB/s");
+        assert_eq!(fmt_rate(850_000.0), "850 KB/s");
     }
 }

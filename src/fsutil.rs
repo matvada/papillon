@@ -96,7 +96,7 @@ pub fn size_of(p: &Path) -> u64 {
 
 /// Bytes formatted the way macOS does (base 1000).
 pub fn fmt_size(b: u64) -> String {
-    const U: [&str; 5] = ["bytes", "KB", "MB", "GB", "TB"];
+    const U: [&str; 5] = ["byte", "KB", "MB", "GB", "TB"];
     let mut v = b as f64;
     let mut i = 0;
     while v >= 1000.0 && i < U.len() - 1 {
@@ -104,9 +104,9 @@ pub fn fmt_size(b: u64) -> String {
         i += 1;
     }
     if i == 0 {
-        format!("{b} bytes")
+        format!("{b} byte")
     } else {
-        format!("{v:.1} {}", U[i])
+        format!("{v:.1} {}", U[i]).replace('.', ",")
     }
 }
 
@@ -114,11 +114,14 @@ pub fn fmt_age(t: Option<SystemTime>) -> String {
     let Some(t) = t else { return "—".into() };
     let days = SystemTime::now().duration_since(t).map(|d| d.as_secs() / 86_400).unwrap_or(0);
     match days {
-        0 => "today".into(),
-        1 => "yesterday".into(),
-        2..=59 => format!("{days} days ago"),
-        60..=729 => format!("{} months ago", days / 30),
-        _ => format!("{} years ago", days / 365),
+        0 => "oggi".into(),
+        1 => "ieri".into(),
+        2..=59 => format!("{days} giorni fa"),
+        60..=729 => format!("{} mesi fa", days / 30),
+        _ => match days / 365 {
+            1 => "un anno fa".into(),
+            y => format!("{y} anni fa"),
+        },
     }
 }
 
@@ -277,9 +280,12 @@ pub fn move_to_trash(paths: &[PathBuf]) -> Result<(), String> {
     if left.is_empty() {
         Ok(())
     } else if cancelled {
-        Err(format!("Cancelled. {} was not removed.", left.join(", ")))
+        Err(format!("Annullato. Non rimosso: {}.", left.join(", ")))
     } else {
-        Err(format!("Couldn't remove {}. macOS denied permission.", left.join(", ")))
+        Err(format!(
+            "Impossibile rimuovere {}: macOS ha negato il permesso.",
+            left.join(", ")
+        ))
     }
 }
 
@@ -355,7 +361,7 @@ fn trash_with_admin(paths: &[PathBuf]) -> bool {
         .unwrap_or(0);
     let script = admin_trash_script(paths, &trash_dir(), &user, stamp);
     let applescript = format!(
-        "do shell script \"{}\" with administrator privileges with prompt \"MacSweep needs your password to move these items to the Trash.\"",
+        "do shell script \"{}\" with administrator privileges with prompt \"Alfred ha bisogno della tua password per spostare questi elementi nel Cestino.\"",
         script.replace('\\', "\\\\").replace('"', "\\\"")
     );
     match Command::new("/usr/bin/osascript").args(["-e", &applescript]).output() {
@@ -566,7 +572,7 @@ mod tests {
 
     #[test]
     fn broken_links_are_detected_and_moved() {
-        let d = std::env::temp_dir().join(format!("macsweep-link-{}", std::process::id()));
+        let d = std::env::temp_dir().join(format!("alfred-link-{}", std::process::id()));
         let _ = fs::remove_dir_all(&d);
         fs::create_dir_all(d.join("trash")).unwrap();
         let link = d.join("JDownloader2.app");

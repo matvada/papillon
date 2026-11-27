@@ -4,20 +4,20 @@
 #   scripts/bench-monitor.sh            # 60 minutes, one sample every 10 s
 #   MINUTES=5 scripts/bench-monitor.sh  # a quick check
 #
-# Turn the monitor on in MacSweep first. Prints a Markdown table you can paste
+# Turn the monitor on in Alfred first. Prints a Markdown table you can paste
 # into the release notes. Uses only tools that ship with macOS (ps, top).
 set -euo pipefail
 
 MINUTES=${MINUTES:-60}
 EVERY=10
-PID=$(pgrep -x macsweep-monitor || true)
+PID=$(pgrep -x alfred-monitor || true)
 if [[ -z "$PID" ]]; then
-    echo "The monitor isn't running. Turn it on in MacSweep → Menu Bar Monitor." >&2
+    echo "The monitor isn't running. Turn it on in Alfred → Menu Bar Monitor." >&2
     exit 1
 fi
 
 samples=$(( MINUTES * 60 / EVERY ))
-echo "Sampling macsweep-monitor (pid $PID) every ${EVERY}s for ${MINUTES} min…" >&2
+echo "Sampling alfred-monitor (pid $PID) every ${EVERY}s for ${MINUTES} min…" >&2
 
 # ps gives memory; CPU time used is compared at the start and the end, which
 # is exact (ps %cpu is a decaying average).
