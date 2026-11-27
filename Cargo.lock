@@ -1764,7 +1764,7 @@ dependencies = [
 
 [[package]]
 name = "papillon"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "blake3",
  "eframe",
@@ -1785,7 +1785,7 @@ dependencies = [
 
 [[package]]
 name = "papillon-monitor"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "block2 0.6.2",
  "libc",

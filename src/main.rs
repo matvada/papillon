@@ -684,7 +684,12 @@ fn main() -> eframe::Result {
             .with_min_inner_size([980.0, 640.0])
             .with_fullsize_content_view(true)
             .with_titlebar_shown(false)
-            .with_title_shown(false),
+            .with_title_shown(false)
+            // Without this, eframe puts its own default icon in the Dock,
+            // over the bundle's AppIcon.icns.
+            .with_icon(std::sync::Arc::new(
+                eframe::icon_data::from_png_bytes(include_bytes!("../assets/AppIcon-512.png")).unwrap_or_default(),
+            )),
         ..Default::default()
     };
     eframe::run_native("Papillon", options, Box::new(|cc| Ok(Box::new(App::new(cc)))))

@@ -169,6 +169,7 @@ fn notify_monitor() {
 /// restart the monitor, so it never keeps running an old version until logout.
 pub fn repair_on_launch() {
     if !is_on() {
+        first_launch_turn_on();
         return;
     }
     let Some(exe) = helper_exe() else { return };
@@ -190,6 +191,25 @@ pub fn repair_on_launch() {
         let _ = launchctl(&["kickstart", "-k", &format!("gui/{}/{LABEL}", uid())]);
         remember_version();
     }
+}
+
+/// Like CleanMyMac, the menu-bar dashboard comes on by itself the first
+/// time Papillon runs from a lasting place (Applications). Only once: if the
+/// user turns it off later, it stays off.
+fn first_launch_turn_on() {
+    let marker = conf_path().with_file_name("monitor.offered");
+    if marker.exists() {
+        return;
+    }
+    let Some(exe) = helper_exe() else { return };
+    if install_problem(&exe).is_some() {
+        return; // try again when it runs from Applications
+    }
+    if let Some(dir) = marker.parent() {
+        let _ = std::fs::create_dir_all(dir);
+    }
+    let _ = std::fs::write(&marker, "");
+    let _ = turn_on();
 }
 
 /// What a poll of the helper finds, measured from outside without starting

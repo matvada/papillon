@@ -1,5 +1,10 @@
 # Changelog
 
+## v1.0.1
+
+- **Icona nel Dock:** ora è quella di Papillon. Prima la libreria grafica dell'app la sostituiva, all'avvio, con la sua icona di serie (un quadrato bianco).
+- **Cruscotto attivo da subito:** al primo avvio da Applicazioni il papillon compare nella barra dei menu senza doverlo accendere. Se lo spegni da Salute del Mac, resta spento.
+
 ## v1.0.0
 
 Prima versione di **Papillon**, derivata da [MacSweep](https://github.com/nihal4/macsweep) di S. M. Nihal Ahmed (licenza MIT).
